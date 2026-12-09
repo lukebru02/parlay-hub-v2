@@ -4,6 +4,7 @@ import type { Game } from "@/lib/espn-parse";
 import { fileBoardLeg, fileCustomLeg, removeLeg } from "@/app/actions";
 import { fmtOdds, parseAmerican, toDecimal } from "@/lib/odds";
 import OddsInput from "./OddsInput";
+import Sheet from "./Sheet";
 import { useAction } from "./useAction";
 
 interface Props {
@@ -48,9 +49,7 @@ export default function LegPicker(p: Props) {
     <>
       {trigger}
       {open && (
-        <div className="scrim" onClick={close}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Pick a leg" onClick={(e) => e.stopPropagation()}>
-            <div className="grab" />
+        <Sheet onClose={close} label="Pick a leg">
             <div className="sheet-h">
               <div>
                 <div className="small faint">{p.isMe ? "Your leg" : p.team} · Week {p.week}</div>
@@ -149,8 +148,7 @@ export default function LegPicker(p: Props) {
               </div>
             )}
             </div>
-          </div>
-        </div>
+        </Sheet>
       )}
       <Toast />
     </>

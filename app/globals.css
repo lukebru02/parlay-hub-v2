@@ -171,7 +171,8 @@ input, select, textarea { font-size: 16px; }
 .sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 88vh; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px 20px 0 0; padding: 8px 16px 0; }
 .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); }
 .sheet > .grab, .sheet > .sheet-h, .sheet > .seg-tabs { flex: none; }
-.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--border); margin: 4px auto 10px; }
+.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--text-3); opacity: .45; margin: 2px auto 10px; flex: none; }
+.sheet { touch-action: pan-y; will-change: transform; }
 @media (min-width: 640px) { .scrim { align-items: center; } .sheet { border-radius: 20px; } .sheet .grab { display: none; } }
 .sheet-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .sheet-h h3 { margin: 0; font-size: 18px; }
