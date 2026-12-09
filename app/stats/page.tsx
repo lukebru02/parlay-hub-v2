@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getConfig } from "@/lib/league";
+import { getConfig, getLiveWeek } from "@/lib/league";
 import { ensureBootstrapped } from "@/lib/import";
 import { allWeeks } from "@/lib/weeks";
 import { members } from "@/lib/sleeper";
@@ -24,7 +24,7 @@ function Award({ icon, title, who, sub }: { icon: string; title: string; who: st
 
 export default async function StatsPage() {
   await ensureBootstrapped();
-  const cfg = await getConfig();
+  const [cfg, liveWeek] = await Promise.all([getConfig(), getLiveWeek()]);
   const weeks = await allWeeks(cfg.season);
   const rows = teamStats(weeks, cfg.unit);
   const L = ledger(weeks, cfg.unit);
@@ -47,7 +47,9 @@ export default async function StatsPage() {
   const allL = rows.reduce((a, r) => a + r.l, 0);
   const valueRows = rows.filter((r) => r.staked > 0).sort((a, b) => b.ret - a.ret);
   const maxAbs = Math.max(...valueRows.map((r) => Math.abs(r.ret)), 1);
-  const booked = rows.filter((r) => r.booked > 0).sort((a, b) => b.bookedSpent - a.bookedSpent || b.booked - a.booked);
+  const board = [...rows].filter((r) => r.booked > 0).sort((a, b) => b.booked - a.booked || b.bookedSpent - a.bookedSpent || b.bookStreak - a.bookStreak);
+  const never = rows.filter((r) => r.booked === 0).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const maxBooked = Math.max(1, ...board.map((r) => r.booked));
 
   return (
     <>
@@ -60,6 +62,47 @@ export default async function StatsPage() {
           <div className="kpi"><div className="l">Legs hit</div><div className="v">{allW + allL ? Math.round((100 * allW) / (allW + allL)) : 0}%</div></div>
           <div className="kpi"><div className="l">Near misses</div><div className="v">{L.nearMisses.length}</div></div>
         </div>
+      </section>
+
+      <section className="card">
+        <div className="card-h"><h2>Who&rsquo;s had to place it</h2><span>lowest score books it</span></div>
+        <ol className="list">
+          {board.map((r) => {
+            const rank = board.findIndex((x) => x.booked === r.booked) + 1;
+            return (
+              <li className="li" key={r.id} style={{ alignItems: "center" }}>
+                <span className="faint num small" style={{ width: 16, textAlign: "right" }}>{rank}</span>
+                <Avatar src={avatars.get(r.id)} name={r.name} size="sm" />
+                <div className="li-main">
+                  <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ fontWeight: 600 }}>{r.name}{rank === 1 ? " 🤡" : ""}</span>
+                    <span className="num" style={{ fontWeight: 700 }}>{r.booked}×</span>
+                  </div>
+                  <div className="bar" style={{ marginTop: 6 }} aria-hidden="true">
+                    <i style={{ left: 0, width: `${(r.booked / maxBooked) * 100}%`, background: "var(--accent)" }} />
+                  </div>
+                  <div className="li-meta" style={{ marginTop: 6 }}>
+                    <span className="chips" style={{ gap: 4 }}>
+                      {r.bookedWeeks.map((wk) => (
+                        <Link key={wk} href={`/week/${wk}`} className={`chip${wk === liveWeek ? " live-chip" : ""}`} style={{ padding: "2px 7px", fontSize: 12 }} title={wk === liveWeek ? "Booking this week" : r.placedWeeks.includes(wk) ? "Placed" : undefined}>
+                          W{wk}{wk === liveWeek ? " · now" : ""}
+                        </Link>
+                      ))}
+                    </span>
+                    <span className="num">{fmtMoney(r.bookedSpent)} in</span>
+                    {r.bookedWon > 0 && <span className="pos num">{fmtMoney(r.bookedWon)} won</span>}
+                    {r.bookStreak > 1 && <span>{r.bookStreak} weeks in a row</span>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {never.length > 0 && (
+          <p className="small muted" style={{ margin: 0, padding: "12px 16px 14px", borderTop: "1px solid var(--border)" }}>
+            <b style={{ color: "var(--text)" }}>Never placed it:</b> {never.map((r) => r.name).join(", ")}
+          </p>
+        )}
       </section>
 
       <div className="awards">
@@ -118,27 +161,6 @@ export default async function StatsPage() {
           })}
         </ul>
       </section>
-
-      {booked.length > 0 && (
-        <section className="card">
-          <div className="card-h"><h2>Booker ledger</h2><span>last place pays</span></div>
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead><tr><th>Team</th><th>Times</th><th>Paid in</th><th>Won back</th></tr></thead>
-              <tbody>
-                {booked.map((r) => (
-                  <tr key={r.id}>
-                    <td className="name">{r.name}</td>
-                    <td>{r.booked}</td>
-                    <td>{fmtMoney(r.bookedSpent)}</td>
-                    <td className={r.bookedWon > 0 ? "pos" : "faint"}>{fmtMoney(r.bookedWon)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
 
       <section className="card card-pad">
         <div style={{ fontWeight: 600, marginBottom: 10 }}>Every slip</div>

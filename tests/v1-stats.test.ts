@@ -54,6 +54,16 @@ describe("V1 import keeps every stat", () => {
     expect(booked).toBe(13); // one booker per week, weeks 1-13
   });
 
+  it("tracks who had to place it, which weeks, and streaks", () => {
+    const stiffy = rows.find((x) => x.name === "stiffy69420")!;
+    expect(stiffy.booked).toBe(4);
+    expect(stiffy.bookedWeeks).toEqual([3, 8, 9, 10]);
+    expect(stiffy.bookStreak).toBe(3);
+    expect(stiffy.bookedSpent).toBe(40); // 4 busted slips at the $10 used in this test
+    const commish = rows.find((x) => x.name === "JFro1")!;
+    expect(commish.bookedWeeks).toEqual([1]); // week 1: the commish books it
+  });
+
   it("ledger: no slip has cashed, and week 6 now counts as busted", () => {
     const L = ledger(weeks, 10);
     expect(L.cashed).toBe(0);

@@ -85,6 +85,12 @@ export interface TeamRow {
   missed: number;
   bookedSpent: number;
   bookedWon: number;
+  /** Weeks this person had to place the parlay, oldest first. */
+  bookedWeeks: number[];
+  /** Weeks they logged as actually placed in V2. */
+  placedWeeks: number[];
+  /** Most weeks in a row booking it. */
+  bookStreak: number;
   favorites: number; // legs at minus odds
   dogs: number; // legs at plus odds
 }
@@ -108,7 +114,7 @@ export function teamStats(weeks: WeekDoc[], unit: number): TeamRow[] {
       r = {
         id, name: names.get(id) ?? id, w: 0, l: 0, p: 0, pct: null, avgDec: null, qual: 0, booked: 0, solo: 0,
         best: null, worst: null, streak: 0, longestStreak: 0, ret: 0, staked: 0, avgVal: null, roi: null,
-        missed: 0, bookedSpent: 0, bookedWon: 0, favorites: 0, dogs: 0,
+        missed: 0, bookedSpent: 0, bookedWon: 0, bookedWeeks: [], placedWeeks: [], bookStreak: 0, favorites: 0, dogs: 0,
       };
       rows.set(id, r);
     }
@@ -124,6 +130,8 @@ export function teamStats(weeks: WeekDoc[], unit: number): TeamRow[] {
     if (w.bookerId) {
       const b = row(w.bookerId);
       b.booked++;
+      b.bookedWeeks.push(w.pickWeek);
+      if (w.placed) b.placedWeeks.push(w.pickWeek);
       const s = summarizeSlip(w, unit);
       if (s.status === "busted" || s.status === "cashed") {
         b.bookedSpent += s.stake;
@@ -168,6 +176,11 @@ export function teamStats(weeks: WeekDoc[], unit: number): TeamRow[] {
   }
 
   for (const r of rows.values()) {
+    let cur = 0;
+    r.bookedWeeks.forEach((wk, i) => {
+      cur = i > 0 && wk === r.bookedWeeks[i - 1] + 1 ? cur + 1 : 1;
+      r.bookStreak = Math.max(r.bookStreak, cur);
+    });
     r.streak = run.get(r.id) ?? 0;
     const ds = decSums.get(r.id);
     r.avgDec = ds && ds.n ? ds.sum / ds.n : null;
