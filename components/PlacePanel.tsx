@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { logPayout, markPlaced, unmarkPlaced } from "@/app/actions";
-import { fmtMoney, fmtOdds, toDecimal } from "@/lib/odds";
+import { fmtMoney, fmtOdds, parseAmerican, toDecimal } from "@/lib/odds";
+import OddsInput from "./OddsInput";
 import type { Placement } from "@/lib/types";
 import { useAction } from "./useAction";
 
@@ -21,7 +22,7 @@ interface Props {
 
 export default function PlacePanel(p: Props) {
   const { run, pending, Toast } = useAction();
-  const [odds, setOdds] = useState(p.combinedOdds ? String(p.combinedOdds) : "");
+  const [odds, setOdds] = useState(p.combinedOdds ? (p.combinedOdds > 0 ? `+${p.combinedOdds}` : String(p.combinedOdds)) : "");
   const [stake, setStake] = useState(String(p.unit));
   const [payout, setPayout] = useState("");
 
@@ -65,10 +66,10 @@ export default function PlacePanel(p: Props) {
           <div className="card-pad">
             <div className="small" style={{ fontWeight: 600, marginBottom: 10 }}>Placed it? Log the ticket</div>
             <div className="grid2">
-              <label className="field"><span>Ticket odds</span><input className="input num" value={odds} onChange={(e) => setOdds(e.target.value)} inputMode="numeric" /></label>
+              <OddsInput label="Ticket odds" value={odds} onChange={setOdds} defaultSign="+" />
               <label className="field"><span>Stake ($)</span><input className="input num" value={stake} onChange={(e) => setStake(e.target.value)} inputMode="decimal" /></label>
             </div>
-            <button className="btn block" disabled={pending || !(Number(stake) > 0) || (odds !== "" && !toDecimal(odds))} onClick={() => run(() => markPlaced(p.week, odds === "" ? null : Number(odds), Number(stake)))}>
+            <button className="btn block" disabled={pending || !(Number(stake) > 0) || (odds !== "" && !toDecimal(odds))} onClick={() => run(() => markPlaced(p.week, odds === "" ? null : parseAmerican(odds), Number(stake)))}>
               Mark as placed
             </button>
           </div>

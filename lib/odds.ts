@@ -1,7 +1,20 @@
+/**
+ * Read American odds typed or pasted by a person: "-115", "−115" (typographic
+ * minus, as some sportsbooks show it), "+150", "150", " - 110 ". Null if invalid.
+ */
+export function parseAmerican(input: number | string | null | undefined): number | null {
+  if (input == null) return null;
+  if (typeof input === "number") return Number.isFinite(input) && Math.abs(input) >= 100 ? input : null;
+  const t = input.trim().replace(/[\u2212\u2012\u2013\u2014\uFE63\uFF0D]/g, "-").replace(/\s+/g, "");
+  if (!/^[+-]?\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && Math.abs(n) >= 100 ? n : null;
+}
+
 /** American odds -> decimal odds. Returns null for 0/invalid. */
 export function toDecimal(american: number | string | null | undefined): number | null {
-  const n = Number(american);
-  if (!n || Number.isNaN(n) || Math.abs(n) < 100) return null;
+  const n = parseAmerican(american);
+  if (n == null) return null;
   return n > 0 ? 1 + n / 100 : 1 + 100 / Math.abs(n);
 }
 

@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import type { Game } from "@/lib/espn-parse";
 import { fileBoardLeg, fileCustomLeg, removeLeg } from "@/app/actions";
-import { fmtOdds, toDecimal } from "@/lib/odds";
+import { fmtOdds, parseAmerican, toDecimal } from "@/lib/odds";
+import OddsInput from "./OddsInput";
 import { useAction } from "./useAction";
 
 interface Props {
@@ -139,12 +140,9 @@ export default function LegPicker(p: Props) {
                   <span>Bet</span>
                   <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Bijan Robinson anytime TD" />
                 </label>
-                <label className="field">
-                  <span>Odds (from DraftKings)</span>
-                  <input className="input" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="+150" inputMode="numeric" />
-                </label>
-                {odds && !dec && <p className="small" style={{ color: "var(--loss)", marginTop: -4 }}>Use American odds, like +150 or -115.</p>}
-                <button className="btn block" disabled={pending || !dec || text.trim().length < 3 || !gameId} onClick={() => run(() => fileCustomLeg(p.week, p.userId, text, Number(odds), gameId), close)}>
+                <OddsInput label="Odds (from DraftKings)" value={odds} onChange={setOdds} />
+                {odds && !dec && <p className="small" style={{ color: "var(--loss)", marginTop: -4 }}>Odds are at least 100, like −115 or +150.</p>}
+                <button className="btn block" disabled={pending || !dec || text.trim().length < 3 || !gameId} onClick={() => run(() => fileCustomLeg(p.week, p.userId, text, parseAmerican(odds)!, gameId), close)}>
                   Add leg
                 </button>
                 <p className="tiny faint" style={{ marginBottom: 0 }}>Props get graded by the commish after the game.</p>
