@@ -1,5 +1,7 @@
 # Parlay Hub V2
 
+**Live: https://parlay-hub-v2.vercel.app**
+
 The weekly league parlay for **Arch White**. Each week the top 8 scorers each file one leg, and last place books the bet.
 
 ## What's new vs V1
@@ -25,7 +27,11 @@ The weekly league parlay for **Arch White**. Each week the top 8 scorers each fi
 - **Week 3:** a 9th leg filed by a team outside the top 8 is kept but marked "not counted".
 - **Week 12:** x - Worms never filed a leg. V2 shows that as a missed leg rather than a loss.
 
-## Deploy (about 10 minutes, free)
+## Deploy
+
+Already deployed: the Vercel project `parlay-hub-v2` is linked to this repo, so every push to `main` goes live automatically. The steps below are for setting it up from scratch.
+
+### From scratch (about 10 minutes, free)
 
 1. **Vercel:** go to vercel.com → Add New → Project → import this GitHub repo → Deploy.
 2. **Storage:** in the Vercel project, go to **Storage → Create → Upstash (Redis)**, use the free plan, and connect it to this project. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
