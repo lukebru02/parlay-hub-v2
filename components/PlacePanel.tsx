@@ -8,7 +8,6 @@ import { useAction } from "./useAction";
 interface Props {
   week: number;
   bookerTeam: string | null;
-  slipText: string;
   dkLink: string | null;
   dkLegs: { label: string; href: string }[];
   customCount: number;
@@ -22,20 +21,9 @@ interface Props {
 
 export default function PlacePanel(p: Props) {
   const { run, pending, Toast } = useAction();
-  const [copied, setCopied] = useState(false);
   const [odds, setOdds] = useState(p.combinedOdds ? String(p.combinedOdds) : "");
   const [stake, setStake] = useState(String(p.unit));
   const [payout, setPayout] = useState("");
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(p.slipText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      alert(p.slipText);
-    }
-  };
 
   return (
     <section className="card" aria-label="Place the bet">
@@ -53,7 +41,6 @@ export default function PlacePanel(p: Props) {
         </p>
         <div className="btn-row">
           {p.dkLink && <a className="btn dk" href={p.dkLink} target="_blank" rel="noopener noreferrer" style={{ flex: "1 1 200px" }}>Open in DraftKings</a>}
-          <button className="btn secondary" onClick={copy} style={{ flex: "1 1 140px" }}>{copied ? "Copied" : "Copy slip"}</button>
         </div>
         {p.customCount > 0 && (
           <p className="tiny faint" style={{ margin: "10px 0 0" }}>

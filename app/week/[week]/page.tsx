@@ -89,13 +89,6 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
   const allFiled = filed.length === rows.length;
   const st = doc.placed && status === "open" ? { label: "Placed", cls: "live" } : STATUS[status];
 
-  const slipText = [
-    `Week ${n} parlay: ${legs.length} legs${combined ? ` at ${fmtOdds(combined)}` : ""}`,
-    "",
-    ...filed.map((r, i) => `${i + 1}. ${r.leg!.leg} (${fmtOdds(r.leg!.odds)}) - ${r.member.name}`),
-    dec ? `\n$${cfg.unit} pays ${fmtMoney(cfg.unit * dec)}` : "",
-  ].join("\n");
-
   return (
     <>
       {anyLive && <AutoRefresh seconds={60} />}
@@ -190,7 +183,6 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
         <PlacePanel
           week={n}
           bookerTeam={booker?.name ?? null}
-          slipText={slipText}
           dkLink={dkSlipLink(legs)}
           dkLegs={legs.map((l) => ({ label: l.leg, href: dkLegLink(l) })).filter((x): x is { label: string; href: string } => !!x.href)}
           customCount={legs.filter((l) => !l.market).length}
