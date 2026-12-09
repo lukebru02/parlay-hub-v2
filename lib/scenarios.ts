@@ -50,6 +50,8 @@ export interface TeamScenario {
   rootFor: Literal[];
   headline: string;
   tone: "good" | "bad" | "neutral" | "hot";
+  /** Plain-English reasons for the status, using the names passed in. */
+  why: string[];
 }
 
 export interface GameStakes {
@@ -71,6 +73,8 @@ const MAX_EXACT_GAMES = 14; // 2^14 = 16,384 combinations
 interface Statuses {
   playoff: Uint8Array[]; // [team][mask] 0 out, 1 in, 2 pf
   bye: Uint8Array[];
+  lo: Uint8Array[]; // best rank (0-based) the team can have in that outcome
+  hi: Uint8Array[]; // worst rank (only differs from lo in a points-for tie)
 }
 
 const S_OUT = 0;
@@ -84,6 +88,8 @@ function enumerate(base: Table, games: Game[], playoffTeams: number, byes: numbe
   const M = 1 << G;
   const playoff = Array.from({ length: n }, () => new Uint8Array(M));
   const bye = Array.from({ length: n }, () => new Uint8Array(M));
+  const loR = Array.from({ length: n }, () => new Uint8Array(M));
+  const hiR = Array.from({ length: n }, () => new Uint8Array(M));
   const w0 = winPts(base);
   const W = new Float64Array(n);
   const hw = Array.from({ length: n }, () => new Float64Array(n));
@@ -110,13 +116,149 @@ function enumerate(base: Table, games: Game[], playoffTeams: number, byes: numbe
       const lo = pos;
       const hi = pos + blk.length - 1;
       for (const t of blk) {
+        loR[t][mask] = lo;
+        hiR[t][mask] = hi;
         playoff[t][mask] = hi < playoffTeams ? S_IN : lo >= playoffTeams ? S_OUT : S_PF;
         bye[t][mask] = byes === 0 ? S_OUT : hi < byes ? S_IN : lo >= byes ? S_OUT : S_PF;
       }
       pos += blk.length;
     }
   }
-  return { playoff, bye };
+  return { playoff, bye, lo: loR, hi: hiR };
+}
+
+/** Records, head-to-head and seeding for one specific set of results. */
+function outcome(base: Table, games: Game[], mask: number) {
+  const n = base.n;
+  const W = new Float64Array(winPts(base));
+  const hw = base.hw.map((r) => new Float64Array(r));
+  const hg = base.hg.map((r) => new Float64Array(r));
+  games.forEach((g, i) => {
+    const win = mask & (1 << i) ? g.a : g.b;
+    const lose = win === g.a ? g.b : g.a;
+    W[win]++;
+    hw[win][lose]++;
+    hg[g.a][g.b]++;
+    hg[g.b][g.a]++;
+  });
+  const s = seed(W, base.pf, hw, hg);
+  const rank = new Array<number>(n);
+  s.order.forEach((t, r) => (rank[t] = r));
+  return { W, hw, hg, rank, s };
+}
+
+const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th", "13th", "14th", "15th", "16th"];
+const ordinal = (k: number) => ORD[k - 1] ?? `${k}th`;
+
+function listNames(names: string[], ids: number[]): string {
+  const xs = ids.map((i) => names[i]);
+  if (xs.length <= 1) return xs.join("");
+  if (xs.length === 2) return `${xs[0]} and ${xs[1]}`;
+  return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+}
+
+/** Plain-English reasons for one team's status. */
+function explain(
+  t: number,
+  base: Table,
+  games: Game[],
+  st: Statuses,
+  names: string[],
+  playoffTeams: number,
+  byes: number,
+  info: { playoff: Status | "alive"; bye: Status | "alive"; own: number[]; winBit: number[] },
+): string[] {
+  const N = names[t];
+  const n = base.n;
+  const M = 1 << games.length;
+  const w0 = winPts(base);
+  const left = (x: number) => games.filter((g) => g.a === x || g.b === x).length;
+  const total = (x: number) => base.wins[x] + base.losses[x] + base.ties[x] + left(x);
+  const rec = (w: number) => `${w}-${total(t) - w}`;
+  const ownMask = info.own.reduce((m, g) => m | (1 << g), 0);
+  const winAll = info.own.reduce((m, g, k) => m | (info.winBit[k] << g), 0);
+  const loseAll = ownMask & ~winAll;
+  const masksWhere = (pattern: number) => [...Array(M).keys()].filter((m) => (m & ownMask) === pattern);
+  const others = [...Array(n).keys()].filter((x) => x !== t);
+  const wins = (k: number) => (k === 1 ? "1 win" : `${k} wins`);
+
+  /**
+   * Why `t` can't reach the cut (or isn't guaranteed to) at record w:
+   * who's already ahead outright, and how `t` did against everyone who could tie it.
+   */
+  const shortOf = (w: number, cut: number, prize: string, lead: string, guaranteedOut: boolean): string => {
+    const ahead = others.filter((x) => w0[x] > w); // more wins than w, whatever happens
+    if (ahead.length >= cut) {
+      return `${lead}${N} tops out at ${rec(w)}, and ${ahead.length} teams already have more than ${wins(w)}.`;
+    }
+    const spots = cut - ahead.length;
+    const rivals = others.filter((x) => !ahead.includes(x) && w0[x] <= w && w <= w0[x] + left(x));
+    const won = rivals.reduce((a, x) => a + base.hw[t][x], 0);
+    const played = rivals.reduce((a, x) => a + base.hg[t][x], 0);
+    const lostTo = rivals.filter((x) => base.hw[x][t] > base.hw[t][x]);
+    let s = `${lead}${N} ${guaranteedOut ? "tops out" : "would be"} at ${rec(w)}. `;
+    s += ahead.length
+      ? `${listNames(names, ahead)} already ${ahead.length === 1 ? "has" : "have"} more than ${wins(w)}, so that leaves ${spots === 1 ? "1 spot" : `at most ${spots} spots`} `
+      : `There ${spots === 1 ? "is 1 spot" : `are ${spots} spots`} `;
+    s += `for ${prize === "a bye" ? "byes" : "teams"} at ${rec(w)}, and ties go to record against each other. `;
+    if (played) {
+      s += `${N} is ${won}-${played - won} against the teams that could finish ${rec(w)} with them`;
+      s += lostTo.length ? ` (lost to ${listNames(names, lostTo)})` : "";
+      s += guaranteedOut ? ", so they can't win that tiebreak." : ", so the wrong mix of results could leave them out.";
+    } else {
+      s += guaranteedOut ? `${N} can't win that tiebreak.` : `The wrong mix of results could leave them out.`;
+    }
+    return s;
+  };
+
+  /** Why `t` is safe even in its worst outcome among `masks`. */
+  const safeWorst = (masks: number[], lead: string, prize: string): string => {
+    const m = masks.reduce((worst, x) => (st.hi[t][x] > st.hi[t][worst] ? x : worst), masks[0]);
+    const o = outcome(base, games, m);
+    let s = `${lead}${N} finishes no worse than ${ordinal(st.hi[t][m] + 1)} at ${rec(o.W[t])}, which is enough for ${prize}.`;
+    const below = others.filter((x) => o.W[x] === o.W[t] && o.rank[x] > o.rank[t]);
+    if (below.length && o.s.notes.get(t)?.by === "h2h") {
+      const won = below.reduce((a, x) => a + o.hw[t][x], 0);
+      const played = below.reduce((a, x) => a + o.hg[t][x], 0);
+      if (played) s += ` They could be tied with ${listNames(names, below)}, but they'd win that tiebreak (${won}-${played - won} against them).`;
+    }
+    return s;
+  };
+
+  const out: string[] = [];
+  const all = [...Array(M).keys()];
+  const k = info.own.length;
+  const maxW = w0[t] + k;
+  const winLead = k === 0 ? "" : k === 1 ? "Even with a win, " : "Even winning out, ";
+  const loseLead = k === 0 ? "" : k === 1 ? "Even with a loss, " : "Even losing out, ";
+
+  if (info.bye === "in") out.push(safeWorst(all, loseLead, `a top-${byes} seed and a bye`));
+  else if (info.playoff === "in") {
+    out.push(safeWorst(all, loseLead, "a playoff spot"));
+    if (info.bye === "out" && byes) out.push(shortOf(maxW, byes, "a bye", `For a bye: ${winLead.toLowerCase()}`, true));
+  } else if (info.playoff === "out") {
+    out.push(shortOf(maxW, playoffTeams, "a playoff spot", winLead, true));
+  } else if (k === 1) {
+    const winMasks = masksWhere(winAll);
+    const loseMasks = masksWhere(loseAll);
+    if (winMasks.every((m) => st.playoff[t][m] === S_IN)) out.push(safeWorst(winMasks, "With a win, ", "a playoff spot"));
+    else if (winMasks.some((m) => st.playoff[t][m] === S_IN)) {
+      const s = shortOf(maxW, playoffTeams, "a playoff spot", "With a win, ", false);
+      out.push(s.replace(`With a win, ${N} would be at ${rec(maxW)}. `, `A win gets ${N} to ${rec(maxW)}, but that isn't a lock. `));
+    } else {
+      const s = shortOf(maxW, playoffTeams, "a playoff spot", "With a win, ", true);
+      out.push(
+        s.replace(`With a win, ${N} tops out at ${rec(maxW)}. `, `A win gets ${N} to ${rec(maxW)}, which is only enough in one narrow case. `)
+          .replace(", so they can't win that tiebreak.", ", so head-to-head never goes their way.")
+          + ` The only path is a tie that head-to-head can't break (a loop), which goes to points for. ${N} has ${base.pf[t].toFixed(1)}.`,
+      );
+    }
+    if (loseMasks.every((m) => st.playoff[t][m] === S_OUT)) {
+      const s = shortOf(w0[t], playoffTeams, "a playoff spot", "With a loss, ", true);
+      out.push(s.replace(`With a loss, ${N} tops out at ${rec(w0[t])}`, `A loss leaves ${N} at ${rec(w0[t])}`));
+    }
+  }
+  return out;
 }
 
 /** Quine–McCluskey on a few variables: minimal-ish OR of ANDs covering `ones`. */
@@ -220,8 +362,11 @@ export function scenarios(opts: {
   throughWeek: number;
   lastRegularWeek: number;
   playoffTeams: number;
+  /** Display names by team index, for the plain-English reasons. */
+  names?: string[];
 }): ScenarioResult {
   const { rosterIds, matchups, throughWeek, lastRegularWeek, playoffTeams } = opts;
+  const names = opts.names ?? rosterIds.map((r) => `Team ${r}`);
   const n = rosterIds.length;
   const idx = new Map(rosterIds.map((r, i) => [r, i]));
   const base = buildTable(rosterIds, matchups, throughWeek);
@@ -254,7 +399,7 @@ export function scenarios(opts: {
       const playoff: TeamScenario["playoff"] = rivalsAbove >= playoffTeams ? "out" : canCatch < playoffTeams ? "in" : "alive";
       return {
         team: i, seedNow: seedNow[i], note: now.notes.get(i) ?? null, record: record(i), pf: base.pf[i],
-        playoff, bye: "alive", ownGame: null, ifWin: null, ifLoss: null, controlsDestiny: null, rootFor: [],
+        playoff, bye: "alive", ownGame: null, ifWin: null, ifLoss: null, controlsDestiny: null, rootFor: [], why: [],
         headline: playoff === "in" ? "Clinched a playoff spot" : playoff === "out" ? "Eliminated" : `${left[i]} games left`,
         tone: playoff === "in" ? "good" : playoff === "out" ? "bad" : "neutral",
       };
@@ -313,10 +458,13 @@ export function scenarios(opts: {
     else if (playoff === "out") (headline = "Eliminated"), (tone = "bad");
     else if (ifWin?.playoff.status === "in") (headline = ifLoss?.playoff.status === "out" ? "Win and in, lose and out" : "Win and in"), (tone = "hot");
     else if (ifWin?.playoff.status === "out") (headline = "Out even with a win"), (tone = "bad");
+    else if (ifWin && !(ifWin.playoff.inTerms ?? []).length) (headline = "Long shot"), (tone = "neutral");
     else if (controlsDestiny) (headline = "Controls its own destiny"), (tone = "hot");
     else (headline = "Needs help"), (tone = "neutral");
 
-    return { team: i, seedNow: seedNow[i], note: now.notes.get(i) ?? null, record: record(i), pf: base.pf[i], playoff, bye, ownGame: own.length === 1 ? own[0] : null, ifWin, ifLoss, controlsDestiny, rootFor, headline, tone };
+    const winBit = own.map((g) => (games[g].a === i ? 1 : 0));
+    const why = explain(i, base, games, st, names, playoffTeams, byes, { playoff, bye, own, winBit });
+    return { team: i, seedNow: seedNow[i], note: now.notes.get(i) ?? null, record: record(i), pf: base.pf[i], playoff, bye, ownGame: own.length === 1 ? own[0] : null, ifWin, ifLoss, controlsDestiny, rootFor, headline, tone, why };
   });
 
   // What's on the line in each game.

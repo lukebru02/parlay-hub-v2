@@ -249,3 +249,6 @@ input, select, textarea { font-size: 16px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 details summary { cursor: pointer; }
 @media (max-width: 560px) { .hide-sm { display: none; } }
+.why { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13px; line-height: 1.55; color: var(--text-2); }
+.why p { margin: 0; }
+.why p + p { margin-top: 6px; }

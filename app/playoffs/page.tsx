@@ -13,7 +13,7 @@ const TONE: Record<string, string> = { good: "win", bad: "", hot: "live", neutra
 function lit(v: V, l: Literal): string {
   const g = v.games[l.game];
   const loser = g.a === l.winner ? g.b : g.a;
-  return `${v.teams[l.winner].member.team} beats ${v.teams[loser].member.team}`;
+  return `${v.teams[l.winner].member.name} beats ${v.teams[loser].member.name}`;
 }
 
 function BranchText({ v, b, what }: { v: V; b: Branch; what: "playoff" | "bye" }) {
@@ -54,7 +54,7 @@ function BranchText({ v, b, what }: { v: V; b: Branch; what: "playoff" | "bye" }
 function statusBadge(t: V["teams"][number], short = false) {
   if (!short) return <span className={`badge ${TONE[t.tone]}`}>{t.headline}</span>;
   const label =
-    t.bye === "in" ? "Bye" : t.playoff === "in" ? "In" : t.playoff === "out" ? "Out" : t.tone === "hot" ? "Win & in" : t.headline === "Out even with a win" ? "Long shot" : "Needs help";
+    t.bye === "in" ? "Bye" : t.playoff === "in" ? "In" : t.playoff === "out" ? "Out" : t.tone === "hot" ? "Win & in" : t.headline === "Out even with a win" || t.headline === "Long shot" ? "Long shot" : "Needs help";
   return <span className={`badge ${TONE[t.tone]}`}>{label}</span>;
 }
 
@@ -66,11 +66,12 @@ export default async function PlayoffsPage() {
     return <div className="banner loss">Couldn&rsquo;t load Sleeper: {(e as Error).message}</div>;
   }
   const bySeed = [...v.teams].sort((a, b) => a.seedNow - b.seedNow);
-  const name = (i: number) => v.teams[i].member.team;
+  const name = (i: number) => v.teams[i].member.name;
   const left = v.lastRegularWeek - v.throughWeek;
   const clinched = v.teams.filter((t) => t.playoff === "in").length;
   const alive = v.teams.filter((t) => t.playoff === "alive").length;
   const chasing = bySeed.filter((t) => t.playoff === "alive" || (t.playoff === "in" && t.bye === "alive"));
+  const decided = bySeed.filter((t) => !chasing.includes(t));
 
   // Live: who's in if current scores hold, and who that changes.
   const holdIn = v.live ? new Set(v.live.seedsIfHold.slice(0, v.playoffTeams)) : null;
@@ -133,9 +134,9 @@ export default async function PlayoffsPage() {
             <Fragment key={t.team}>
               <div className="li" role="listitem" style={{ alignItems: "center" }}>
                 <span className="faint num small" style={{ width: 18, textAlign: "right" }}>{t.seedNow}</span>
-                <Avatar src={t.member.avatar} name={t.member.team} size="sm" />
+                <Avatar src={t.member.avatar} name={t.member.name} size="sm" />
                 <div className="li-main">
-                  <div style={{ fontWeight: 600 }}>{t.member.team}</div>
+                  <div style={{ fontWeight: 600 }}>{t.member.name}</div>
                   <div className="tiny faint num">
                     {t.record[0]}-{t.record[1]}{t.record[2] ? `-${t.record[2]}` : ""} · {t.pf.toFixed(1)} PF
                     {t.note && <> · {t.note.by === "h2h" ? `${t.note.h2h[0]}-${t.note.h2h[1]} vs tied teams` : "tie on head-to-head, PF decides"}</>}
@@ -165,8 +166,8 @@ export default async function PlayoffsPage() {
               return (
                 <div className="scn" key={t.team}>
                   <div className="row">
-                    <Avatar src={t.member.avatar} name={t.member.team} size="sm" />
-                    <div className="grow" style={{ fontWeight: 600 }}>{t.member.team}</div>
+                    <Avatar src={t.member.avatar} name={t.member.name} size="sm" />
+                    <div className="grow" style={{ fontWeight: 600 }}>{t.member.name}</div>
                     {what === "bye" ? <span className="badge win">In · playing for a bye</span> : statusBadge(t)}
                   </div>
                   {win && loss ? (
@@ -180,9 +181,36 @@ export default async function PlayoffsPage() {
                   {t.rootFor.length > 0 && (
                     <div className="scn-line"><b>Root for</b><span className="muted">{t.rootFor.map((l) => name(l.winner)).join(", ")}</span></div>
                   )}
+                  {t.why.length > 0 && (
+                    <div className="why">
+                      {t.why.map((w, k) => <p key={k}>{w}</p>)}
+                    </div>
+                  )}
                 </div>
               );
             })}
+          </section>
+        </>
+      )}
+
+      {decided.length > 0 && (
+        <>
+          <div className="sec">Already decided</div>
+          <section className="card">
+            {decided.map((t) => (
+              <div className="scn" key={t.team}>
+                <div className="row">
+                  <Avatar src={t.member.avatar} name={t.member.name} size="sm" />
+                  <div className="grow" style={{ fontWeight: 600 }}>{t.member.name}</div>
+                  {statusBadge(t, true)}
+                </div>
+                {t.why.length > 0 && (
+                  <div className="why">
+                    {t.why.map((w, k) => <p key={k}>{w}</p>)}
+                  </div>
+                )}
+              </div>
+            ))}
           </section>
         </>
       )}

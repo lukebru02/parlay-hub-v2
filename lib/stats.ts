@@ -100,7 +100,7 @@ export function teamStats(weeks: WeekDoc[], unit: number): TeamRow[] {
   const sorted = [...weeks].sort((a, b) => a.pickWeek - b.pickWeek);
   const rows = new Map<string, TeamRow>();
   const names = new Map<string, string>();
-  for (const w of sorted) for (const s of w.standings) names.set(s.userId, s.team);
+  for (const w of sorted) for (const s of w.standings) names.set(s.userId, s.name);
 
   const row = (id: string): TeamRow => {
     let r = rows.get(id);

@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [cfg, session] = await Promise.all([getConfig(), getSession()]);
   let teams: { userId: string; team: string }[] = [];
   try {
-    teams = (await members(cfg.leagueId)).map((m) => ({ userId: m.userId, team: m.team })).sort((a, b) => a.team.localeCompare(b.team));
+    teams = (await members(cfg.leagueId)).map((m) => ({ userId: m.userId, team: m.name })).sort((a, b) => a.team.localeCompare(b.team, undefined, { sensitivity: "base" }));
   } catch {}
   return (
     <html lang="en">

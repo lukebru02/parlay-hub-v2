@@ -85,14 +85,14 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
   const open = isCurrent && doc.final && !doc.locked && !doc.placed;
   const anyLive = games.some((g) => g.state === "in") || (open && isCurrent);
   const taken: Record<string, string> = {};
-  for (const r of filed) if (r.leg!.market) taken[marketKey(r.leg!.market)] = r.member.team;
+  for (const r of filed) if (r.leg!.market) taken[marketKey(r.leg!.market)] = r.member.name;
   const allFiled = filed.length === rows.length;
   const st = doc.placed && status === "open" ? { label: "Placed", cls: "live" } : STATUS[status];
 
   const slipText = [
     `Week ${n} parlay: ${legs.length} legs${combined ? ` at ${fmtOdds(combined)}` : ""}`,
     "",
-    ...filed.map((r, i) => `${i + 1}. ${r.leg!.leg} (${fmtOdds(r.leg!.odds)}) - ${r.member.team}`),
+    ...filed.map((r, i) => `${i + 1}. ${r.leg!.leg} (${fmtOdds(r.leg!.odds)}) - ${r.member.name}`),
     dec ? `\n$${cfg.unit} pays ${fmtMoney(cfg.unit * dec)}` : "",
   ].join("\n");
 
@@ -105,9 +105,9 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
 
       {myRow && open && (
         <div className="banner">
-          <span>{myRow.leg ? <>You&rsquo;re in with <b>{myRow.leg.leg}</b>.</> : <>You finished #{myRow.member.rank}. Pick your leg.</>}</span>
+          <span>{myRow.leg ? <>You&rsquo;re in with <b>{myRow.leg.leg}</b>.</> : <>{myRow.member.name}, you finished #{myRow.member.rank}. Pick your leg.</>}</span>
           {(!myRow.leg || !legLocked(myRow.leg, now)) && (
-            <LegPicker week={n} games={games} taken={taken} myKey={myRow.leg?.market ? marketKey(myRow.leg.market) : null} hasLeg={!!myRow.leg} label={myRow.leg ? "Change" : "Pick my leg"} userId={myRow.member.userId} team={myRow.member.team} isMe variant="primary" />
+            <LegPicker week={n} games={games} taken={taken} myKey={myRow.leg?.market ? marketKey(myRow.leg.market) : null} hasLeg={!!myRow.leg} label={myRow.leg ? "Change" : "Pick my leg"} userId={myRow.member.userId} team={myRow.member.name} isMe variant="primary" />
           )}
         </div>
       )}
@@ -136,20 +136,20 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
             const g = leg ? gameFor(leg, games) : undefined;
             const live = leg?.market && g && !leg.grade ? liveStatus(leg.market, g) : null;
             const locked = leg ? legLocked(leg, now) : false;
-            const filedBy = leg?.filedBy && leg.filedBy !== member.userId ? doc.standings.find((s) => s.userId === leg.filedBy)?.team : null;
+            const filedBy = leg?.filedBy && leg.filedBy !== member.userId ? doc.standings.find((s) => s.userId === leg.filedBy)?.name : null;
             const isMe = member.userId === me;
             return (
               <li key={member.userId} className="li">
-                <Avatar src={avatars.get(member.userId)} name={member.team} />
+                <Avatar src={avatars.get(member.userId)} name={member.name} />
                 <div className="li-main">
                   <div className="li-title">
-                    <span>{member.team}</span>
+                    <span>{member.name}</span>
                     {isMe && <span className="you">You</span>}
                     {doc.mode !== "all" && <span className="faint num">#{member.rank} · {member.points.toFixed(1)}</span>}
                   </div>
                   {leg && <div className={`li-bet ${leg.grade === "win" ? "win" : leg.grade === "loss" ? "loss" : ""}`}>{leg.leg}</div>}
                   {!leg && !open && <div className="li-sub">No leg</div>}
-                  {!leg && open && <LegPicker week={n} games={games} taken={taken} myKey={null} hasLeg={false} label="Add leg" userId={member.userId} team={member.team} isMe={isMe} />}
+                  {!leg && open && <LegPicker week={n} games={games} taken={taken} myKey={null} hasLeg={false} label="Add leg" userId={member.userId} team={member.name} isMe={isMe} />}
                   {leg && (
                     <div className="li-meta">
                       {gameLine(g) && <span>{gameLine(g)}</span>}
@@ -157,7 +157,7 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
                       {!leg.grade && !live && locked && <span className="badge plain">Locked</span>}
                       {leg.source === "custom" && <span className="badge plain">Prop</span>}
                       {filedBy && <span>added by {filedBy}</span>}
-                      {open && !locked && <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.team} isMe={isMe} variant="link" />}
+                      {open && !locked && <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.name} isMe={isMe} variant="link" />}
                     </div>
                   )}
                   {session.isCommish && leg && (leg.grade || now > new Date(leg.market?.kickoff ?? leg.kickoff ?? 0).getTime()) && (
@@ -177,9 +177,9 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
       {booker && (
         <section className="card card-pad">
           <div className="row">
-            <Avatar src={avatars.get(booker.userId)} name={booker.team} />
+            <Avatar src={avatars.get(booker.userId)} name={booker.name} />
             <div className="grow">
-              <div style={{ fontWeight: 600 }}>{booker.team} books it{booker.userId === me ? " (you)" : ""}</div>
+              <div style={{ fontWeight: 600 }}>{booker.name} books it{booker.userId === me ? " (you)" : ""}</div>
               <div className="small muted">{doc.mode === "all" ? "Commissioner · week 1" : `Lowest score in week ${doc.scoringWeek} · ${booker.points.toFixed(1)}`}</div>
             </div>
           </div>
@@ -189,7 +189,7 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
       {legs.length > 0 && (isCurrent || doc.placed || session.isCommish) && (
         <PlacePanel
           week={n}
-          bookerTeam={booker?.team ?? null}
+          bookerTeam={booker?.name ?? null}
           slipText={slipText}
           dkLink={dkSlipLink(legs)}
           dkLegs={legs.map((l) => ({ label: l.leg, href: dkLegLink(l) })).filter((x): x is { label: string; href: string } => !!x.href)}
@@ -205,10 +205,10 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
 
       {(doc.missed?.length || Object.values(doc.legs).some((l) => l.extra)) && (
         <p className="tiny faint">
-          {doc.missed?.length ? `${doc.missed.map((id) => doc.standings.find((s) => s.userId === id)?.team).join(", ")} didn't file a leg this week. ` : ""}
+          {doc.missed?.length ? `${doc.missed.map((id) => doc.standings.find((s) => s.userId === id)?.name).join(", ")} didn't file a leg this week. ` : ""}
           {Object.entries(doc.legs)
             .filter(([, l]) => l.extra)
-            .map(([id, l]) => `${doc.standings.find((s) => s.userId === id)?.team} filed "${l.leg}" without making the top 8, so it didn't count.`)
+            .map(([id, l]) => `${doc.standings.find((s) => s.userId === id)?.name} filed "${l.leg}" without making the top 8, so it didn't count.`)
             .join(" ")}
         </p>
       )}

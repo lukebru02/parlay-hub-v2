@@ -28,7 +28,7 @@ export async function playoffView(): Promise<PlayoffView> {
   const matchups: Record<number, MatchupRow[]> = Object.fromEntries(weeks.map((w, i) => [w, rows[i]]));
   const rosterIds = mems.map((m) => m.rosterId);
 
-  const r = scenarios({ rosterIds, matchups, throughWeek, lastRegularWeek, playoffTeams });
+  const r = scenarios({ rosterIds, matchups, throughWeek, lastRegularWeek, playoffTeams, names: mems.map((m) => m.name) });
 
   // Live: if the current regular-season week has scores, who's in if they hold?
   let live: PlayoffView["live"] = null;

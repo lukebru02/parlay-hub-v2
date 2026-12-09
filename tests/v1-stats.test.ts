@@ -48,7 +48,7 @@ describe("V1 import keeps every stat", () => {
   }
 
   it("counts qualified weeks only from weeks that happened", () => {
-    const gibbs = rows.find((x) => x.name === "Gibbs me worms")!;
+    const gibbs = rows.find((x) => x.name === "lukebru")!;
     expect(gibbs.qual).toBe(11); // V1 showed 15 (4 phantom future weeks)
     const booked = rows.reduce((n, r) => n + r.booked, 0);
     expect(booked).toBe(13); // one booker per week, weeks 1-13

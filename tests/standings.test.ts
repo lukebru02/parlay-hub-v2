@@ -126,3 +126,28 @@ describe("scenarios", () => {
     expect(r.stakes[g].tags).toContain("win-and-in:0");
   });
 });
+
+describe("plain-English reasons", () => {
+  const matchups = {
+    1: week([[1, 2], [3, 4]], { 1: 120, 2: 100, 3: 110, 4: 90 }),
+    2: week([[1, 4], [2, 3]], { 1: 130, 4: 100, 2: 80, 3: 70 }),
+    3: week([[1, 3], [2, 4]], {}),
+  };
+  const r = scenarios({ rosterIds: [1, 2, 3, 4], matchups, throughWeek: 2, lastRegularWeek: 3, playoffTeams: 2, names: ["amy", "ben", "cal", "dee"] });
+
+  it("explains a win-and-in by its worst case", () => {
+    expect(r.teams[0].why[0]).toMatch(/^With a win, amy finishes no worse than 1st at 3-0/);
+  });
+
+  it("explains the tiebreak trouble in a team's own words", () => {
+    // cal: a win gets to 2-1, but ben/amy ties can go either way
+    const cal = r.teams[2].why.join(" ");
+    expect(cal).toMatch(/cal/);
+    expect(cal).toMatch(/2-1/);
+    expect(cal).toMatch(/record against each other/);
+  });
+
+  it("explains why a loss ends it", () => {
+    expect(r.teams[3].why.join(" ")).toMatch(/A loss leaves dee at 0-3/);
+  });
+});

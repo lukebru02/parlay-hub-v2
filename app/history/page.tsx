@@ -19,7 +19,7 @@ export default async function HistoryPage() {
           {weeks.map((w) => {
             const s = summarizeSlip(w, cfg.unit);
             const killers = slipLegs(w).filter((x) => x.leg?.grade === "loss");
-            const booker = w.standings.find((x) => x.userId === w.bookerId)?.team;
+            const booker = w.standings.find((x) => x.userId === w.bookerId)?.name;
             const badge = s.status === "cashed" ? ["win", "Cashed"] : s.status === "busted" ? ["loss", "Busted"] : ["live", "In play"];
             return (
               <li key={w.pickWeek}>
@@ -36,7 +36,7 @@ export default async function HistoryPage() {
                     {killers.length > 0 && (
                       <div className="li-meta">
                         {killers.length === 1 ? "Killed by " : `${killers.length} losses: `}
-                        {killers.map((k) => `${k.member.team} (${k.leg!.leg})`).join(", ")}
+                        {killers.map((k) => `${k.member.name} (${k.leg!.leg})`).join(", ")}
                       </div>
                     )}
                   </div>

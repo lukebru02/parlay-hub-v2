@@ -51,7 +51,7 @@ export function checkFile(doc: WeekDoc, userId: string, req: FileRequest, now: n
   if (!doc.final) return "Last week's scores aren't final yet. Legs open once Monday night wraps.";
   if (doc.locked) return "The commish locked this slip.";
   if (doc.placed) return "This slip has already been placed.";
-  if (!slipMembers(doc).some((s) => s.userId === userId)) return "That team didn't finish top 8 this week, so it doesn't get a leg.";
+  if (!slipMembers(doc).some((s) => s.userId === userId)) return "They didn't finish in the top 8 last week, so no leg this week.";
 
   const existing = doc.legs[userId];
   if (existing && legLocked(existing, now) && !asCommish) return "Your current leg's game already kicked off, so it's locked in.";
