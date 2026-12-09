@@ -165,7 +165,11 @@ input, select, textarea { font-size: 16px; }
 
 /* ---------- sheet ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(8, 10, 15, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 50; overscroll-behavior: contain; }
-.sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
+/* Size to the visible screen (dvh), not the layout viewport (vh), so the top never hides behind phone browser bars.
+   Header and the Game lines / Prop switch stay pinned; only the body scrolls. */
+.sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 88vh; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px 20px 0 0; padding: 8px 16px 0; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); }
+.sheet > .grab, .sheet > .sheet-h, .sheet > .seg-tabs { flex: none; }
 .sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--border); margin: 4px auto 10px; }
 @media (min-width: 640px) { .scrim { align-items: center; } .sheet { border-radius: 20px; } .sheet .grab { display: none; } }
 .sheet-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }

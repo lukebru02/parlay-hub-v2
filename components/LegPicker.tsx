@@ -69,6 +69,7 @@ export default function LegPicker(p: Props) {
               <button role="tab" aria-selected={tab === "custom"} onClick={() => setTab("custom")}>Prop / other</button>
             </div>
 
+            <div className="sheet-body">
             {tab === "board" && (
               <>
                 {!upcoming.length && <p className="muted">No games left to bet this week.</p>}
@@ -149,6 +150,7 @@ export default function LegPicker(p: Props) {
                 <p className="tiny faint" style={{ marginBottom: 0 }}>Props get graded by the commish after the game.</p>
               </div>
             )}
+            </div>
           </div>
         </div>
       )}
