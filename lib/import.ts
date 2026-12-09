@@ -27,8 +27,9 @@ async function readV1Week(source: "bundle" | "live", season: string, n: number):
 }
 
 /**
- * Copy V1 weeks into V2. Never overwrites a week that was started in V2;
- * re-importing refreshes weeks that came from V1.
+ * Copy V1 weeks into V2. Never overwrites a week that has legs filed in V2;
+ * re-importing refreshes weeks that came from V1, and fills V2 weeks that
+ * are still empty (so legs filed in V1 during the switch-over carry over).
  */
 export async function importV1(source: "bundle" | "live" = "bundle"): Promise<ImportResult> {
   const cfg = await getConfig();
@@ -40,7 +41,8 @@ export async function importV1(source: "bundle" | "live" = "bundle"): Promise<Im
     if (!r?.week || String(r.week.season) !== cfg.season || !shouldImportV1Week(r, liveWeek)) continue;
     const key = weekKey(cfg.season, n);
     const existing = await kv.get<WeekDoc>(key);
-    if (existing && !existing.importedFromV1) {
+    // Never touch a week that already has legs filed in V2.
+    if (existing && !existing.importedFromV1 && Object.keys(existing.legs).length > 0) {
       res.skipped.push(n);
       continue;
     }

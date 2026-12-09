@@ -12,16 +12,12 @@ export default async function AdminPage() {
   const [session, cfg, live] = await Promise.all([getSession(), getConfig(), getLiveWeek()]);
   if (!session.isCommish) {
     return (
-      <section className="ticket" style={{ maxWidth: 460, margin: "0 auto" }}>
-        <div className="t-sec">
-          <div className="t-label">Commish</div>
-          <div className="t-mid" style={{ margin: "4px 0 6px" }}>Unlock commish tools</div>
-          <p className="t-note" style={{ marginTop: 0 }}>
-            Only needed for grading custom legs, locking a slip, or importing V1 data. Everyone else can file legs without it.
-          </p>
+      <>
+        <div className="ph"><div><h1>Commish</h1><p>Grading, locking and imports. Nobody else needs this.</p></div></div>
+        <section className="card card-pad" style={{ maxWidth: 420 }}>
           <CommishSignIn />
-        </div>
-      </section>
+        </section>
+      </>
     );
   }
   const weeks = await allWeeks(cfg.season);
@@ -32,11 +28,10 @@ export default async function AdminPage() {
 
   return (
     <>
-      <div className="eyebrow">Commish</div>
-      <h1 className="h1">TOOLS</h1>
-      <section className="ticket mt">
-        <div className="t-sec">
-          <div className="t-label">Needs grading</div>
+      <div className="ph"><div><h1>Commish</h1><p>Tools for whoever runs the slip.</p></div></div>
+      <section className="card">
+        <div className="card-pad">
+          <div style={{ fontWeight: 600 }}>Needs grading</div>
           {needsGrading.length ? (
             <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
               {needsGrading.map(({ w, n }) => (
@@ -46,12 +41,13 @@ export default async function AdminPage() {
               ))}
             </ul>
           ) : (
-            <p className="t-note">Everything from past weeks is graded. Board legs grade themselves once games go final.</p>
+            <p className="small muted" style={{ margin: "6px 0 0" }}>All caught up. Game-line legs grade themselves when games go final.</p>
           )}
         </div>
-        <div className="t-sec">
-          <div className="t-label">V1 data</div>
-          <p className="t-note" style={{ margin: "6px 0 10px" }}>
+        <div className="divider" />
+        <div className="card-pad">
+          <div style={{ fontWeight: 600 }}>V1 data</div>
+          <p className="small muted" style={{ margin: "6px 0 12px" }}>
             {lastImport
               ? `Last import ${new Date(lastImport.at).toLocaleString()} from ${lastImport.source === "live" ? "the live V1 site" : "the saved backup"}: weeks ${lastImport.imported.join(", ")}.`
               : "Not imported yet."}{" "}
@@ -59,9 +55,10 @@ export default async function AdminPage() {
           </p>
           <ImportButtons hasLive={Boolean(process.env.V1_URL)} />
         </div>
-        <div className="t-sec">
-          <div className="t-label">Setup</div>
-          <div className="t-note" style={{ lineHeight: 1.9, marginTop: 6 }}>
+        <div className="divider" />
+        <div className="card-pad">
+          <div style={{ fontWeight: 600 }}>Setup</div>
+          <div className="small muted" style={{ lineHeight: 1.9, marginTop: 6 }}>
             League <b>{cfg.leagueName}</b> · Sleeper ID {cfg.leagueId}
             <br />
             Season {cfg.season} · stake ${cfg.unit} per slip
@@ -69,7 +66,8 @@ export default async function AdminPage() {
             Storage: {usingRedis ? "Upstash Redis" : "local file (dev only, won't persist on Vercel)"}
           </div>
         </div>
-        <div className="t-sec">
+        <div className="divider" />
+        <div className="card-pad">
           <SignOut />
         </div>
       </section>

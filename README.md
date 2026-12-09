@@ -16,7 +16,8 @@ The weekly league parlay for **Arch White**. Each week the top 8 scorers each fi
 - **One tap to place.** "Open slip in DraftKings" loads every board leg into the bet slip. The booker then logs the ticket odds and, if it hits, the payout.
 - **Auto-grading.** Spreads, moneylines and totals grade themselves from ESPN final scores. The commish grades custom legs.
 - **Live sweat.** During games each leg shows the score and whether it's covering. The page refreshes every minute.
-- **Playoff odds.** 10,000 simulated finishes show each team's chances of making the playoffs, getting a bye or finishing last, with a week-by-week trend. There's also a seed heatmap and a **booking watch** (who's likely to book next week).
+- **Playoff race.** Exact scenarios, no guessing. The app checks every possible outcome of the remaining games and shows each team's status (clinched, win and in, needs help, eliminated) and the results they need ("Win and in. Lose and you need early bird to beat Gibbs"). It also has a rooting guide, the stakes of each game this week, a live "if scores hold" view, and the bracket as it stands.
+- **League tiebreakers.** Record first. Teams tied on record (2 or more) are ordered by their record against each other, re-applied as the group splits. If that's a loop, points for decides. Sleeper's own bracket breaks ties on points for, so the page flags any team Sleeper would seed differently.
 - **Stats.** Everything from V1 plus near misses, a booker ledger (who has paid what), longest streaks and slip history.
 - **All V1 history kept.** Every week, leg and grade from V1 is in `data/v1/` and loads automatically. Tests check that V2 reproduces V1's records, hit %, average odds, $5 value, ROI, streaks and slip killers exactly.
 

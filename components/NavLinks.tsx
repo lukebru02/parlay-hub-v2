@@ -1,20 +1,23 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { IconChart, IconClock, IconGear, IconSlip, IconTrophy } from "./Icons";
+
+const LINKS = [
+  { href: "/", label: "Slip", Icon: IconSlip, active: (p: string) => p === "/" || p.startsWith("/week") },
+  { href: "/playoffs", label: "Playoffs", Icon: IconTrophy, active: (p: string) => p.startsWith("/playoffs") },
+  { href: "/stats", label: "Stats", Icon: IconChart, active: (p: string) => p.startsWith("/stats") },
+  { href: "/history", label: "History", Icon: IconClock, active: (p: string) => p.startsWith("/history") },
+  { href: "/admin", label: "Commish", Icon: IconGear, active: (p: string) => p.startsWith("/admin") },
+];
 
 export default function NavLinks() {
   const path = usePathname();
-  const links: [string, string, (p: string) => boolean][] = [
-    ["/", "The slip", (p) => p === "/" || p.startsWith("/week")],
-    ["/playoffs", "Playoff odds", (p) => p.startsWith("/playoffs")],
-    ["/stats", "Stats", (p) => p.startsWith("/stats")],
-    ["/history", "History", (p) => p.startsWith("/history")],
-  ];
-  links.push(["/admin", "Commish", (p) => p.startsWith("/admin")]);
   return (
-    <nav className="nav" aria-label="Sections">
-      {links.map(([href, label, active]) => (
+    <nav className="tabs" aria-label="Sections">
+      {LINKS.map(({ href, label, Icon, active }) => (
         <Link key={href} href={href} aria-current={active(path) ? "page" : undefined}>
+          <Icon />
           {label}
         </Link>
       ))}

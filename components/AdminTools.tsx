@@ -11,8 +11,8 @@ export function CommishSignIn() {
         <span>Commish PIN</span>
         <input className="input" name="pin" type="password" inputMode="numeric" autoComplete="off" required />
       </label>
-      {state && !state.ok && <p style={{ color: "var(--loss)", fontSize: 14 }}>{state.error}</p>}
-      <button className="btn" disabled={pending}>
+      {state && !state.ok && <p className="small" style={{ color: "var(--loss)" }}>{state.error}</p>}
+      <button className="btn block" disabled={pending}>
         Unlock
       </button>
     </form>
@@ -22,8 +22,8 @@ export function CommishSignIn() {
 export function ImportButtons({ hasLive }: { hasLive: boolean }) {
   const { run, pending, Toast } = useAction();
   return (
-    <div className="btnrow">
-      <button className="btn ghost" disabled={pending} onClick={() => run(() => adminImport("bundle"))}>
+    <div className="btn-row">
+      <button className="btn secondary" disabled={pending} onClick={() => run(() => adminImport("bundle"))}>
         Re-import saved backup
       </button>
       {hasLive && (
@@ -39,7 +39,7 @@ export function ImportButtons({ hasLive }: { hasLive: boolean }) {
 export function SignOut() {
   return (
     <form action={commishSignOut}>
-      <button className="btn ghost small">Lock commish tools on this device</button>
+      <button className="btn sm outline">Lock commish tools on this device</button>
     </form>
   );
 }

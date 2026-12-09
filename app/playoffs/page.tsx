@@ -1,153 +1,251 @@
-import { playoffData } from "@/lib/playoffs-data";
-import Spark from "@/components/Spark";
+import { Fragment } from "react";
+import { playoffView, type PlayoffView } from "@/lib/playoffs-data";
+import type { Branch, Literal } from "@/lib/scenarios";
+import Avatar from "@/components/Avatar";
+import AutoRefresh from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
-const pct = (p: number) => (p >= 0.9995 ? "100%" : p <= 0.0005 ? "0%" : p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : `${Math.round(p * 100)}%`);
+type V = PlayoffView;
 
-// Sequential blue ramp (light -> dark) for the seed heatmap.
-const RAMP = ["#f4eedd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
-const heat = (p: number) => RAMP[Math.min(RAMP.length - 1, Math.ceil(p * (RAMP.length - 1) * 1.6))];
+const TONE: Record<string, string> = { good: "win", bad: "", hot: "live", neutral: "warn" };
+
+function lit(v: V, l: Literal): string {
+  const g = v.games[l.game];
+  const loser = g.a === l.winner ? g.b : g.a;
+  return `${v.teams[l.winner].member.team} beats ${v.teams[loser].member.team}`;
+}
+
+function BranchText({ v, b, what }: { v: V; b: Branch; what: "playoff" | "bye" }) {
+  const yes = what === "bye" ? "Gets the bye" : "In";
+  const no = what === "bye" ? "No bye" : "Out";
+  if (b.status === "in") return <span className="st-in" style={{ fontWeight: 600 }}>{yes}</span>;
+  if (b.status === "out") return <span className="st-out">{no}</span>;
+  if (b.status === "pf") return <span>Comes down to points for</span>;
+  if (b.complex) return <span>Depends on several other games</span>;
+  const ins = b.inTerms ?? [];
+  const pfs = b.pfTerms ?? [];
+  const term = (t: Literal[]) => t.map((x) => lit(v, x)).join(" and ");
+  const fewest = pfs.length ? Math.min(...pfs.map((t) => t.length)) : 0;
+  return (
+    <div>
+      {ins.length === 0 ? (
+        pfs.length ? (
+          <span>Only through a points-for tiebreak, after {fewest} other result{fewest === 1 ? "" : "s"} go their way</span>
+        ) : (
+          <span className="st-out">{no}</span>
+        )
+      ) : ins.length === 1 ? (
+        <span>{yes} if {term(ins[0])}</span>
+      ) : (
+        <>
+          <span>{yes} if any of these happen:</span>
+          <ul>
+            {ins.slice(0, 3).map((t, i) => <li key={i}>{term(t)}</li>)}
+            {ins.length > 3 && <li className="faint">or {ins.length - 3} other combinations</li>}
+          </ul>
+        </>
+      )}
+      {ins.length > 0 && pfs.length > 0 && <div className="tiny faint" style={{ marginTop: 2 }}>A few other outcomes come down to points for.</div>}
+    </div>
+  );
+}
+
+function statusBadge(t: V["teams"][number], short = false) {
+  if (!short) return <span className={`badge ${TONE[t.tone]}`}>{t.headline}</span>;
+  const label =
+    t.bye === "in" ? "Bye" : t.playoff === "in" ? "In" : t.playoff === "out" ? "Out" : t.tone === "hot" ? "Win & in" : t.headline === "Out even with a win" ? "Long shot" : "Needs help";
+  return <span className={`badge ${TONE[t.tone]}`}>{label}</span>;
+}
 
 export default async function PlayoffsPage() {
-  let data;
+  let v: V;
   try {
-    data = await playoffData();
+    v = await playoffView();
   } catch (e) {
-    return <div className="notice bad">Couldn&rsquo;t load Sleeper: {(e as Error).message}</div>;
+    return <div className="banner loss">Couldn&rsquo;t load Sleeper: {(e as Error).message}</div>;
   }
-  const { teams, throughWeek, lastRegularWeek, playoffTeams } = data;
-  const left = lastRegularWeek - throughWeek;
-  const byes = teams.length ? Math.round(teams.reduce((a, t) => a + t.bye, 0)) : 0;
-  const next = teams.filter((t) => t.nextLowest != null).sort((a, b) => (b.nextLowest ?? 0) - (a.nextLowest ?? 0));
-  const seeds = Array.from({ length: teams.length }, (_, i) => i + 1);
+  const bySeed = [...v.teams].sort((a, b) => a.seedNow - b.seedNow);
+  const name = (i: number) => v.teams[i].member.team;
+  const left = v.lastRegularWeek - v.throughWeek;
+  const clinched = v.teams.filter((t) => t.playoff === "in").length;
+  const alive = v.teams.filter((t) => t.playoff === "alive").length;
+  const chasing = bySeed.filter((t) => t.playoff === "alive" || (t.playoff === "in" && t.bye === "alive"));
+
+  // Live: who's in if current scores hold, and who that changes.
+  const holdIn = v.live ? new Set(v.live.seedsIfHold.slice(0, v.playoffTeams)) : null;
+  const nowIn = new Set(bySeed.slice(0, v.playoffTeams).map((t) => t.team));
+
+  // Bracket if the season ended today.
+  const seeds = bySeed.map((t) => t.team);
+  const firstRound: [number, number][] = [];
+  for (let a = v.byes, b = v.playoffTeams - 1; a < b; a++, b--) firstRound.push([a, b]);
+
+  const gamesSorted = v.games
+    .map((g, i) => ({ g, i, tags: v.stakes[i]?.tags ?? [] }))
+    .sort((x, y) => y.tags.length - x.tags.length);
 
   return (
     <>
-      <div className="eyebrow">{data.regularSeasonOver ? "Regular season is over" : `${left} week${left === 1 ? "" : "s"} left`}</div>
-      <h1 className="h1">PLAYOFF ODDS</h1>
-      <p className="sub" style={{ marginBottom: 14 }}>
-        {playoffTeams} make it{byes ? `, top ${byes} get a bye` : ""}. Based on {data.sims.toLocaleString()} simulated finishes using each team&rsquo;s scoring through week {throughWeek}.
-      </p>
-
-      <section className="ticket">
-        <div className="t-head">
-          <div className="t-label">Chance to make the playoffs</div>
-          <div className="t-label">Bye · Last</div>
+      {v.live && <AutoRefresh seconds={60} />}
+      <div className="ph">
+        <div>
+          <h1>Playoffs</h1>
+          <p>
+            {v.regularSeasonOver
+              ? "Regular season's over. Here's the field."
+              : left === 1
+                ? `Week ${v.lastRegularWeek} is the last week of the regular season.`
+                : `${left} weeks left in the regular season.`}{" "}
+            {v.playoffTeams} make it{v.byes ? `, top ${v.byes} get a bye` : ""}.
+          </p>
         </div>
-        {teams.map((t, i) => {
-          const sure = t.playoff >= 0.9995;
-          const out = t.playoff <= 0.0005;
-          return (
-            <div key={t.rosterId} className="meter-row" style={{ gridTemplateColumns: "minmax(130px,1.4fr) 2fr 86px" }}>
-              <div>
-                <div style={{ fontWeight: 700 }}>
-                  <span className="muted" style={{ fontFamily: "var(--mono)", marginRight: 6 }}>
-                    {i + 1}
-                  </span>
-                  {t.member.team}
-                </div>
-                <div className="t-note" style={{ fontFamily: "var(--mono)" }}>
-                  {t.wins}-{t.losses}
-                  {t.ties ? `-${t.ties}` : ""} · {t.pf.toFixed(1)} pf
-                  {sure && <span className="pill win" style={{ marginLeft: 6 }}>✓ In</span>}
-                  {out && <span className="pill loss" style={{ marginLeft: 6 }}>✕ Out</span>}
-                </div>
-              </div>
-              <div className="meter-wrap">
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div className="meter" style={{ flex: 1 }} aria-hidden="true">
-                    <i style={{ width: `${t.playoff * 100}%` }} />
-                  </div>
-                  <span className="meter-val" style={{ minWidth: 44 }}>{pct(t.playoff)}</span>
-                </div>
-                <div style={{ marginTop: 6 }}>
-                  <Spark points={t.history} label={t.member.team} />
-                </div>
-              </div>
-              <div style={{ textAlign: "right", fontFamily: "var(--mono)", fontSize: 13 }}>
-                <div title="Chance of a first-round bye">{byes ? pct(t.bye) : "—"}</div>
-                <div className="muted" title="Chance of finishing last">{pct(t.last)}</div>
-              </div>
-            </div>
-          );
-        })}
-        <p className="t-note" style={{ padding: "4px 18px 14px" }}>
-          ✓ In / ✕ Out means every simulation agreed, so it&rsquo;s a near-lock rather than a mathematical clinch. The line under each bar is that team&rsquo;s odds after each week; hover it for the number.
-        </p>
-      </section>
+      </div>
 
-      {next.length > 0 && (
-        <section className="ticket">
-          <div className="t-head">
-            <div>
-              <div className="t-label">Booking watch · week {throughWeek + 1}</div>
-              <p className="t-note" style={{ margin: "6px 0 0" }}>
-                Chance each team posts the lowest score (and books next week&rsquo;s parlay), and its chance of a top-8 score (and a leg).
-              </p>
-            </div>
-          </div>
-          <div className="scroll-x">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Team</th>
-                  <th>Books it</th>
-                  <th>Gets a leg</th>
-                  <th>Avg score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {next.map((t) => (
-                  <tr key={t.rosterId}>
-                    <td className="name">{t.member.team}</td>
-                    <td>{pct(t.nextLowest ?? 0)}</td>
-                    <td>{pct(t.nextTop8 ?? 0)}</td>
-                    <td>{t.mu.toFixed(1)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {!v.regularSeasonOver && (
+        <section className="card">
+          <div className="kpis">
+            <div className="kpi"><div className="l">Clinched</div><div className="v">{clinched}</div></div>
+            <div className="kpi"><div className="l">Spots left</div><div className="v">{v.playoffTeams - clinched}</div></div>
+            <div className="kpi"><div className="l">Still alive</div><div className="v">{alive}</div></div>
+            <div className="kpi"><div className="l">Eliminated</div><div className="v">{v.teams.length - clinched - alive}</div></div>
           </div>
         </section>
       )}
 
-      <section className="ticket">
-        <div className="t-head">
+      {v.live && holdIn && (
+        <div className="banner">
           <div>
-            <div className="t-label">Where each team finishes</div>
-            <p className="t-note" style={{ margin: "6px 0 0" }}>Chance of each final seed. Darker is likelier.</p>
+            <div style={{ fontWeight: 600 }}>Live: if scores hold</div>
+            <div className="small" style={{ marginTop: 2 }}>
+              {[...holdIn].filter((t) => !nowIn.has(t)).length === 0
+                ? "No changes to the playoff field."
+                : `${[...holdIn].filter((t) => !nowIn.has(t)).map(name).join(", ")} in · ${[...nowIn].filter((t) => !holdIn.has(t)).map(name).join(", ")} out`}
+            </div>
           </div>
         </div>
-        <div className="scroll-x" style={{ padding: "12px 18px 16px" }}>
-          <div className="heat" style={{ gridTemplateColumns: `minmax(120px, 1fr) repeat(${seeds.length}, minmax(30px, 1fr))`, minWidth: 560 }}>
-            <div />
-            {seeds.map((s) => (
-              <div key={s} className="t-label" style={{ textAlign: "center", padding: "4px 0", color: s <= playoffTeams ? "var(--ink)" : undefined }}>
-                {s}
-              </div>
-            ))}
-            {teams.map((t) => (
-              <div key={t.rosterId} style={{ display: "contents" }}>
-                <div style={{ fontFamily: "var(--sans)", fontWeight: 600, fontSize: 13, alignSelf: "center", paddingRight: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {t.member.team}
-                </div>
-                {t.seedDist.map((p, si) => (
-                  <div
-                    key={si}
-                    className="heat-cell"
-                    title={`${t.member.team}: ${pct(p)} to finish #${si + 1}`}
-                    style={{ background: heat(p), color: p > 0.3 ? "#fff" : "var(--ink)", outline: si === playoffTeams - 1 ? undefined : undefined }}
-                  >
-                    {p >= 0.1 ? Math.round(p * 100) : ""}
+      )}
+
+      <section className="card">
+        <div className="card-h"><h2>Standings</h2><span>through week {v.throughWeek}</span></div>
+        <div className="list" role="list">
+          {bySeed.map((t, i) => (
+            <Fragment key={t.team}>
+              <div className="li" role="listitem" style={{ alignItems: "center" }}>
+                <span className="faint num small" style={{ width: 18, textAlign: "right" }}>{t.seedNow}</span>
+                <Avatar src={t.member.avatar} name={t.member.team} size="sm" />
+                <div className="li-main">
+                  <div style={{ fontWeight: 600 }}>{t.member.team}</div>
+                  <div className="tiny faint num">
+                    {t.record[0]}-{t.record[1]}{t.record[2] ? `-${t.record[2]}` : ""} · {t.pf.toFixed(1)} PF
+                    {t.note && <> · {t.note.by === "h2h" ? `${t.note.h2h[0]}-${t.note.h2h[1]} vs tied teams` : "tie on head-to-head, PF decides"}</>}
                   </div>
-                ))}
+                </div>
+                {statusBadge(t, true)}
               </div>
-            ))}
-          </div>
-          <p className="t-note mt">Seeds 1–{playoffTeams} make the playoffs. Numbers shown at 10% and up; hover any cell for the rest.</p>
+              {(i === v.byes - 1 || i === v.playoffTeams - 1) && (
+                <div className="cutline">{i === v.byes - 1 ? "Bye line" : "Playoff line"}</div>
+              )}
+            </Fragment>
+          ))}
+        </div>
+        <p className="tiny faint" style={{ padding: "0 16px 14px", margin: 0 }}>
+          Ties go to record against the other tied teams, then points for if it&rsquo;s a loop.
+        </p>
+      </section>
+
+      {v.exact && chasing.length > 0 && (
+        <>
+          <div className="sec">What needs to happen</div>
+          <section className="card">
+            {chasing.map((t) => {
+              const what = t.playoff === "alive" ? "playoff" : "bye";
+              const win = t.ifWin?.[what];
+              const loss = t.ifLoss?.[what];
+              return (
+                <div className="scn" key={t.team}>
+                  <div className="row">
+                    <Avatar src={t.member.avatar} name={t.member.team} size="sm" />
+                    <div className="grow" style={{ fontWeight: 600 }}>{t.member.team}</div>
+                    {what === "bye" ? <span className="badge win">In · playing for a bye</span> : statusBadge(t)}
+                  </div>
+                  {win && loss ? (
+                    <>
+                      <div className="scn-line"><b>Win</b><BranchText v={v} b={win} what={what} /></div>
+                      <div className="scn-line"><b>Lose</b><BranchText v={v} b={loss} what={what} /></div>
+                    </>
+                  ) : (
+                    <div className="scn-line"><b>Status</b><span>{t.controlsDestiny ? "Wins out and they're in." : "Needs help along the way."}</span></div>
+                  )}
+                  {t.rootFor.length > 0 && (
+                    <div className="scn-line"><b>Root for</b><span className="muted">{t.rootFor.map((l) => name(l.winner)).join(", ")}</span></div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      {gamesSorted.length > 0 && (
+        <>
+          <div className="sec">{v.live ? `Week ${v.live.week}, live` : `Week ${v.throughWeek + 1} games`}</div>
+          <section className="card">
+            {gamesSorted.map(({ g, i, tags }) => {
+              const lbl = (tag: string) => {
+                const [kind, who] = tag.split(":");
+                const t = name(Number(who));
+                return kind === "win-and-in" ? { cls: "live", text: `Win and in: ${t}` } : kind === "must-win" ? { cls: "loss", text: `Must win: ${t}` } : kind === "bye" ? { cls: "win", text: `Bye on the line: ${t}` } : { cls: "warn", text: `Big for ${t}` };
+              };
+              const side = (x: number, alignRight?: boolean) => (
+                <div className={`row ${alignRight ? "r" : ""}`} style={{ gap: 8, justifyContent: alignRight ? "flex-end" : undefined }}>
+                  {!alignRight && <Avatar src={v.teams[x].member.avatar} name={name(x)} size="sm" />}
+                  <div className="grow" style={{ minWidth: 0, textAlign: alignRight ? "right" : undefined }}>
+                    <div className="small" style={{ fontWeight: 600 }}>{name(x)}</div>
+                    <div className="tiny faint num">{v.teams[x].record.slice(0, 2).join("-")}{v.live ? ` · ${(v.live.points[x] ?? 0).toFixed(1)}` : ""}</div>
+                  </div>
+                  {alignRight && <Avatar src={v.teams[x].member.avatar} name={name(x)} size="sm" />}
+                </div>
+              );
+              return (
+                <div className="mu" key={i}>
+                  <div className="mu-teams">{side(g.a)}<span className="tiny faint">vs</span>{side(g.b, true)}</div>
+                  {tags.length > 0 && (
+                    <div className="chips mt">
+                      {tags.map((tg) => {
+                        const x = lbl(tg);
+                        return <span key={tg} className={`badge ${x.cls}`}>{x.text}</span>;
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      <div className="sec">{v.regularSeasonOver ? "Bracket" : "If the season ended today"}</div>
+      <section className="card">
+        <div className="bracket" style={{ paddingTop: 16 }}>
+          {seeds.slice(0, v.byes).map((t, i) => (
+            <div className="bk" key={t}><div className="s">Bye · seed {i + 1}</div><div>{name(t)}</div></div>
+          ))}
+          {firstRound.map(([a, b]) => (
+            <div className="bk" key={a}>
+              <div className="s">Round 1</div>
+              <div><span className="faint num">{a + 1}</span> {name(seeds[a])}</div>
+              <div><span className="faint num">{b + 1}</span> {name(seeds[b])}</div>
+            </div>
+          ))}
         </div>
       </section>
+
+      {v.sleeperDiffers.length > 0 && (
+        <p className="tiny faint">
+          Heads up: Sleeper breaks ties by points for, so its own bracket may order {v.sleeperDiffers.map(name).join(", ")} differently. This page uses the league&rsquo;s head-to-head rule.
+        </p>
+      )}
     </>
   );
 }

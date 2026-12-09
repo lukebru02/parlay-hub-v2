@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { getConfig } from "@/lib/league";
 import { ensureBootstrapped } from "@/lib/import";
 import { loadWeek } from "@/lib/weeks";
+import { members } from "@/lib/sleeper";
 import { slipLegs, slipStatus, summarizeSlip } from "@/lib/stats";
 import { gameFor, legLocked } from "@/lib/rules";
 import { liveStatus } from "@/lib/grade";
@@ -14,15 +15,26 @@ import type { Leg } from "@/lib/types";
 import LegPicker from "@/components/LegPicker";
 import PlacePanel from "@/components/PlacePanel";
 import AutoRefresh from "@/components/AutoRefresh";
+import Avatar from "@/components/Avatar";
+import { IconLeft, IconRight } from "@/components/Icons";
 import { GradeButtons, SlipCommishBar } from "@/components/CommishTools";
 
 export const dynamic = "force-dynamic";
 
 function gameLine(g: Game | undefined): string | null {
   if (!g) return null;
-  if (g.state === "pre") return `${g.short} · ${new Date(g.kickoff).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`;
-  return `${g.away.abbr} ${g.away.score ?? 0} – ${g.home.abbr} ${g.home.score ?? 0} · ${g.completed ? "Final" : g.detail}`;
+  if (g.state === "pre")
+    return `${g.away.abbr} @ ${g.home.abbr} · ${new Date(g.kickoff).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`;
+  return `${g.away.abbr} ${g.away.score ?? 0}, ${g.home.abbr} ${g.home.score ?? 0} · ${g.completed ? "Final" : g.detail}`;
 }
+
+const STATUS: Record<string, { label: string; cls: string }> = {
+  busted: { label: "Busted", cls: "loss" },
+  cashed: { label: "Cashed", cls: "win" },
+  pending: { label: "In play", cls: "live" },
+  open: { label: "Open", cls: "" },
+  empty: { label: "Open", cls: "" },
+};
 
 export default async function WeekPage({ params }: { params: Promise<{ week: string }> }) {
   const n = Number((await params).week);
@@ -30,24 +42,21 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
   await ensureBootstrapped();
   const [cfg, session, view] = await Promise.all([getConfig(), getSession(), loadWeek(n)]);
   const { doc, games, liveWeek, note } = view;
+  const avatars = new Map<string, string | null>();
+  try {
+    for (const m of await members(cfg.leagueId)) avatars.set(m.userId, m.avatar);
+  } catch {}
   const now = Date.now();
 
   const header = (
-    <div className="weekbar">
+    <div className="ph">
       <div>
-        <div className="eyebrow">{n === liveWeek ? "This week" : n < liveWeek ? "Past week" : "Coming up"}</div>
-        <h1 className="h1">WEEK {String(n).padStart(2, "0")} SLIP</h1>
-        <p className="sub">
-          {n === 1 ? "Week 1 · everyone files · the commish books it" : `Legs earned in week ${n - 1} · top 8 file · last place books it`}
-        </p>
+        <h1>Week {n}</h1>
+        <p>{n === 1 ? "Everyone files · the commish books it" : `Top 8 from week ${n - 1} · last place books it`}</p>
       </div>
-      <div className="arrows">
-        <Link className="arrow" href={`/week/${n - 1}`} aria-label="Previous week" aria-disabled={n <= 1}>
-          ←
-        </Link>
-        <Link className="arrow" href={`/week/${n + 1}`} aria-label="Next week" aria-disabled={n >= Math.min(18, liveWeek + 1)}>
-          →
-        </Link>
+      <div className="stepper">
+        <Link href={`/week/${n - 1}`} aria-label="Previous week" aria-disabled={n <= 1}><IconLeft /></Link>
+        <Link href={`/week/${n + 1}`} aria-label="Next week" aria-disabled={n >= Math.min(18, liveWeek + 1)}><IconRight /></Link>
       </div>
     </div>
   );
@@ -56,12 +65,8 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
     return (
       <>
         {header}
-        <div className="notice">{note ?? "Nothing here yet."}</div>
-        {n !== liveWeek && (
-          <Link className="btn felt" href={`/week/${liveWeek}`}>
-            Go to this week
-          </Link>
-        )}
+        <div className="banner plain">{note ?? "Nothing here yet."}</div>
+        {n !== liveWeek && <Link className="btn secondary" href={`/week/${liveWeek}`}>Go to this week</Link>}
       </>
     );
   }
@@ -76,134 +81,114 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
   const booker = doc.standings.find((s) => s.userId === doc.bookerId) ?? null;
   const me = session.me;
   const myRow = rows.find((r) => r.member.userId === me);
-  // Only the current week's slip takes legs; past weeks are history.
   const isCurrent = n === liveWeek;
   const open = isCurrent && doc.final && !doc.locked && !doc.placed;
-  const anyLive = games.some((g) => g.state === "in") || (open && n === liveWeek);
+  const anyLive = games.some((g) => g.state === "in") || (open && isCurrent);
   const taken: Record<string, string> = {};
   for (const r of filed) if (r.leg!.market) taken[marketKey(r.leg!.market)] = r.member.team;
-  const isBooker = me != null && me === doc.bookerId;
   const allFiled = filed.length === rows.length;
+  const st = doc.placed && status === "open" ? { label: "Placed", cls: "live" } : STATUS[status];
 
   const slipText = [
-    `WEEK ${n} PARLAY — ${legs.length} legs${combined ? ` @ ${fmtOdds(combined)}` : ""}`,
+    `Week ${n} parlay: ${legs.length} legs${combined ? ` at ${fmtOdds(combined)}` : ""}`,
     "",
-    ...filed.map((r, i) => `${i + 1}. ${r.leg!.leg} (${fmtOdds(r.leg!.odds)}) — ${r.member.team}`),
-    dec ? `\n$${cfg.unit} returns ${fmtMoney(cfg.unit * dec)}` : "",
+    ...filed.map((r, i) => `${i + 1}. ${r.leg!.leg} (${fmtOdds(r.leg!.odds)}) - ${r.member.team}`),
+    dec ? `\n$${cfg.unit} pays ${fmtMoney(cfg.unit * dec)}` : "",
   ].join("\n");
-
-  const stamp =
-    status === "busted" ? <span className="stamp busted">BUSTED</span> : status === "cashed" ? <span className="stamp cashed">CASHED</span> : doc.placed ? <span className="stamp placed">PLACED</span> : null;
 
   return (
     <>
       {anyLive && <AutoRefresh seconds={60} />}
       {header}
-      {note && <div className="notice">{note}</div>}
-      {doc.locked && <div className="notice">The commish locked this slip.</div>}
+      {note && <div className="banner warn">{note}</div>}
+      {doc.locked && <div className="banner warn">The commish locked this slip.</div>}
 
       {myRow && open && (
-        <div className="notice good" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <span>{myRow.leg ? <>You&rsquo;re in with <b>{myRow.leg.leg}</b>.</> : <>{myRow.member.team}, you finished #{myRow.member.rank}. Pick your leg.</>}</span>
+        <div className="banner">
+          <span>{myRow.leg ? <>You&rsquo;re in with <b>{myRow.leg.leg}</b>.</> : <>You finished #{myRow.member.rank}. Pick your leg.</>}</span>
           {(!myRow.leg || !legLocked(myRow.leg, now)) && (
-            <LegPicker week={n} games={games} taken={taken} myKey={myRow.leg?.market ? marketKey(myRow.leg.market) : null} hasLeg={!!myRow.leg} label={myRow.leg ? "Change my leg" : "Pick my leg"} userId={myRow.member.userId} team={myRow.member.team} isMe variant="primary" />
+            <LegPicker week={n} games={games} taken={taken} myKey={myRow.leg?.market ? marketKey(myRow.leg.market) : null} hasLeg={!!myRow.leg} label={myRow.leg ? "Change" : "Pick my leg"} userId={myRow.member.userId} team={myRow.member.team} isMe variant="primary" />
           )}
         </div>
       )}
-      {!myRow && me && open && doc.bookerId === me && <div className="notice">You&rsquo;re booking this one. Once the legs are in, the DraftKings button below loads the whole slip.</div>}
+      {!myRow && me && isCurrent && doc.bookerId === me && (
+        <div className="banner warn">You&rsquo;re booking this one. Once every leg is in, one tap loads it into DraftKings.</div>
+      )}
 
-      <section className="ticket" aria-label={`Week ${n} slip`}>
-        <div className="t-head">
-          <div>
-            <div className="t-label">{doc.mode === "all" ? `${rows.length} legs` : "Eight legs"} · one bet</div>
-            <div className="t-mid" style={{ marginTop: 4 }}>
-              {filed.length}/{rows.length} legs filed
+      <section className="card">
+        <div className="hero">
+          <div className="hero-top">
+            <div>
+              <div className="small muted">Parlay odds</div>
+              <div className="hero-odds">{combined ? fmtOdds(combined) : "—"}</div>
+              <div className="hero-sub num">{dec ? `$${cfg.unit} pays ${fmtMoney(cfg.unit * dec)}` : "Waiting on legs"}</div>
             </div>
-            {stamp && <div style={{ marginTop: 10 }}>{stamp}</div>}
+            <span className={`badge ${st.cls}`}>{st.label}</span>
           </div>
-          <div style={{ textAlign: "right" }}>
-            <div className="t-label">To win</div>
-            <div className="t-big">{combined ? fmtOdds(combined) : "—"}</div>
-            {dec && (
-              <div className="t-note">
-                ${cfg.unit} pays {fmtMoney(cfg.unit * dec)}
-              </div>
-            )}
-          </div>
+          <div className="progress" aria-hidden="true"><i style={{ width: `${(filed.length / rows.length) * 100}%` }} /></div>
+          <div className="progress-label"><span>{filed.length} of {rows.length} legs in</span>{summary.net != null && <span className={summary.net >= 0 ? "pos" : "neg"}>Booker {fmtMoney(summary.net, true)}</span>}</div>
         </div>
+      </section>
 
-        <ol className="legs">
-          {rows.map(({ member, leg }, i) => {
+      <section className="card" aria-label="Legs">
+        <ol className="list">
+          {rows.map(({ member, leg }) => {
             const g = leg ? gameFor(leg, games) : undefined;
             const live = leg?.market && g && !leg.grade ? liveStatus(leg.market, g) : null;
-            const cls = leg?.grade === "win" ? "win" : leg?.grade === "loss" ? "loss" : !leg ? "empty" : "";
             const locked = leg ? legLocked(leg, now) : false;
             const filedBy = leg?.filedBy && leg.filedBy !== member.userId ? doc.standings.find((s) => s.userId === leg.filedBy)?.team : null;
+            const isMe = member.userId === me;
             return (
-              <li key={member.userId} className={`leg ${cls}`}>
-                <div className="leg-n">{i + 1}</div>
-                <div>
-                  <div className="leg-team">
-                    <b>{member.team}</b>
-                    {member.userId === me && <span className="you">YOU</span>}
-                    {doc.mode !== "all" && <span className="pts">{member.points.toFixed(2)} pts</span>}
+              <li key={member.userId} className="li">
+                <Avatar src={avatars.get(member.userId)} name={member.team} />
+                <div className="li-main">
+                  <div className="li-title">
+                    <span>{member.team}</span>
+                    {isMe && <span className="you">You</span>}
+                    {doc.mode !== "all" && <span className="faint num">#{member.rank} · {member.points.toFixed(1)}</span>}
                   </div>
-                  {leg ? <div className="leg-bet">{leg.leg}</div> : !open ? <div className="leg-bet">No leg filed</div> : null}
-                  {open && !leg && (
-                    <LegPicker week={n} games={games} taken={taken} myKey={null} hasLeg={false} label="+ Add leg" userId={member.userId} team={member.team} isMe={member.userId === me} />
-                  )}
+                  {leg && <div className={`li-bet ${leg.grade === "win" ? "win" : leg.grade === "loss" ? "loss" : ""}`}>{leg.leg}</div>}
+                  {!leg && !open && <div className="li-sub">No leg</div>}
+                  {!leg && open && <LegPicker week={n} games={games} taken={taken} myKey={null} hasLeg={false} label="Add leg" userId={member.userId} team={member.team} isMe={isMe} />}
                   {leg && (
-                    <div className="leg-meta">
+                    <div className="li-meta">
                       {gameLine(g) && <span>{gameLine(g)}</span>}
-                      {leg.grade && (
-                        <span className={`pill ${leg.grade}`}>
-                          {leg.grade}
-                          {leg.gradedBy === "auto" ? " · auto" : ""}
-                        </span>
-                      )}
-                      {!leg.grade && live && <span className="pill live">{live === "win" ? "covering" : live === "push" ? "on the number" : "not covering"}</span>}
-                      {!leg.grade && !live && locked && <span className="pill lock">locked</span>}
-                      {leg.source === "custom" && <span className="pill lock">custom</span>}
-                      {filedBy && <span>filed by {filedBy}</span>}
-                      {open && !locked && (
-                        <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.team} isMe={member.userId === me} />
-                      )}
+                      {live && <span className={`badge ${live === "win" ? "win" : live === "loss" ? "loss" : ""}`}>{live === "win" ? "Covering" : live === "push" ? "On the number" : "Not covering"}</span>}
+                      {!leg.grade && !live && locked && <span className="badge plain">Locked</span>}
+                      {leg.source === "custom" && <span className="badge plain">Prop</span>}
+                      {filedBy && <span>added by {filedBy}</span>}
+                      {open && !locked && <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.team} isMe={isMe} variant="link" />}
                     </div>
                   )}
+                  {session.isCommish && leg && (leg.grade || now > new Date(leg.market?.kickoff ?? leg.kickoff ?? 0).getTime()) && (
+                    <div className="mt"><GradeButtons week={n} userId={member.userId} grade={leg.grade} /></div>
+                  )}
                 </div>
-                <div className="leg-odds">
-                  {leg ? fmtOdds(leg.odds) : "—"}
-                  {leg?.grade && <div className="sr">{leg.grade}</div>}
+                <div className="li-end">
+                  <div className={leg?.grade === "win" ? "pos" : leg?.grade === "loss" ? "neg" : ""}>{leg ? fmtOdds(leg.odds) : ""}</div>
+                  {leg?.grade && <span className={`badge ${leg.grade === "push" ? "" : leg.grade} mt`} style={{ marginTop: 6 }}>{leg.grade === "win" ? "Won" : leg.grade === "loss" ? "Lost" : "Push"}</span>}
                 </div>
-                {session.isCommish && leg && (now > new Date(leg.market?.kickoff ?? leg.kickoff ?? 0).getTime() || leg.grade) && (
-                  <div className="leg-actions">
-                    <GradeButtons week={n} userId={member.userId} grade={leg.grade} />
-                  </div>
-                )}
               </li>
             );
           })}
         </ol>
-        <div className="perf" aria-hidden="true" />
-        {booker && (
-          <div className="booker">
-            <div>
-              <div className="t-label">Books the bet this week</div>
-              <div className="t-mid" style={{ marginTop: 2 }}>
-                {booker.team}
-                {isBooker && <span className="you" style={{ marginLeft: 8 }}>YOU</span>}
-              </div>
-              <div className="t-note">{doc.mode === "all" ? "Commissioner · week 1" : `Last place, week ${doc.scoringWeek} · ${booker.points.toFixed(2)} pts`}</div>
-            </div>
-            <div className="rank">{doc.mode === "all" ? "COMMISH" : `#${booker.rank}`}</div>
-          </div>
-        )}
       </section>
+
+      {booker && (
+        <section className="card card-pad">
+          <div className="row">
+            <Avatar src={avatars.get(booker.userId)} name={booker.team} />
+            <div className="grow">
+              <div style={{ fontWeight: 600 }}>{booker.team} books it{booker.userId === me ? " (you)" : ""}</div>
+              <div className="small muted">{doc.mode === "all" ? "Commissioner · week 1" : `Lowest score in week ${doc.scoringWeek} · ${booker.points.toFixed(1)}`}</div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {legs.length > 0 && (isCurrent || doc.placed || session.isCommish) && (
         <PlacePanel
           week={n}
-          canPlace
           bookerTeam={booker?.team ?? null}
           slipText={slipText}
           dkLink={dkSlipLink(legs)}
@@ -214,26 +199,20 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
           placed={doc.placed}
           status={status}
           allFiled={allFiled}
+          editable={isCurrent || session.isCommish}
         />
       )}
 
       {(doc.missed?.length || Object.values(doc.legs).some((l) => l.extra)) && (
-        <p className="sub" style={{ fontSize: 12 }}>
-          From V1:{" "}
-          {doc.missed?.length ? `${doc.missed.map((id) => doc.standings.find((s) => s.userId === id)?.team).join(", ")} never filed a leg. ` : ""}
+        <p className="tiny faint">
+          {doc.missed?.length ? `${doc.missed.map((id) => doc.standings.find((s) => s.userId === id)?.team).join(", ")} didn't file a leg this week. ` : ""}
           {Object.entries(doc.legs)
             .filter(([, l]) => l.extra)
-            .map(([id, l]) => `${doc.standings.find((s) => s.userId === id)?.team} filed "${l.leg}" without qualifying (not counted).`)
+            .map(([id, l]) => `${doc.standings.find((s) => s.userId === id)?.team} filed "${l.leg}" without making the top 8, so it didn't count.`)
             .join(" ")}
         </p>
       )}
-
       {session.isCommish && <SlipCommishBar week={n} locked={doc.locked} />}
-      {summary.net != null && (
-        <p className="sub mt">
-          Booker result: <b className={summary.net >= 0 ? "pos" : "neg"}>{fmtMoney(summary.net, true)}</b>
-        </p>
-      )}
     </>
   );
 }

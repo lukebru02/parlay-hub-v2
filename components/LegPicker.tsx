@@ -8,19 +8,18 @@ import { useAction } from "./useAction";
 interface Props {
   week: number;
   games: Game[];
-  /** marketKey -> team name that already took it */
+  /** marketKey -> team that already took it */
   taken: Record<string, string>;
   myKey: string | null;
   hasLeg: boolean;
   label: string;
-  /** The team whose leg this is. */
   userId: string;
   team: string;
   isMe: boolean;
-  variant?: "primary" | "inline";
+  variant?: "primary" | "add" | "link";
 }
 
-const kickoffFmt = (iso: string) =>
+const kickoff = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
 
 export default function LegPicker(p: Props) {
@@ -33,76 +32,64 @@ export default function LegPicker(p: Props) {
   const now = Date.now();
   const upcoming = useMemo(() => p.games.filter((g) => new Date(g.kickoff).getTime() > now), [p.games, now]);
   const dec = toDecimal(odds);
+  const close = () => setOpen(false);
 
-  const pick = (key: string) => run(() => fileBoardLeg(p.week, p.userId, key), () => setOpen(false));
-  const submitCustom = () => run(() => fileCustomLeg(p.week, p.userId, text, Number(odds), gameId), () => setOpen(false));
+  const trigger =
+    p.variant === "primary" ? (
+      <button className="btn" onClick={() => setOpen(true)}>{p.label}</button>
+    ) : p.variant === "link" ? (
+      <button className="link" onClick={() => setOpen(true)}>{p.label}</button>
+    ) : (
+      <button className="add" onClick={() => setOpen(true)}>+ {p.label}</button>
+    );
 
   return (
     <>
-      {p.variant === "primary" ? (
-        <button className="btn amber" onClick={() => setOpen(true)}>
-          {p.label}
-        </button>
-      ) : (
-        <button className={p.hasLeg ? "change" : "addleg"} onClick={() => setOpen(true)}>
-          {p.label}
-        </button>
-      )}
+      {trigger}
       {open && (
-        <div className="scrim" onClick={() => setOpen(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Pick your leg" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-head">
+        <div className="scrim" onClick={close}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Pick a leg" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <div className="sheet-h">
               <div>
-                <div className="t-label">{p.isMe ? "Your leg" : `Leg for ${p.team}`} · week {p.week}</div>
-                <div className="t-mid">Tap a line to file it</div>
+                <div className="small faint">{p.isMe ? "Your leg" : p.team} · Week {p.week}</div>
+                <h3>Pick a line</h3>
               </div>
-              <span className="btnrow">
+              <div className="btn-row">
                 {p.hasLeg && (
-                  <button className="btn ghost small" disabled={pending} onClick={() => run(() => removeLeg(p.week, p.userId), () => setOpen(false))}>
-                    Remove leg
+                  <button className="btn sm secondary" disabled={pending} onClick={() => run(() => removeLeg(p.week, p.userId), close)}>
+                    Remove
                   </button>
                 )}
-                <button className="btn ghost small" onClick={() => setOpen(false)}>
-                  Close
-                </button>
-              </span>
+                <button className="btn sm outline" onClick={close}>Done</button>
+              </div>
             </div>
-            <div className="tabs" role="tablist">
-              <button className="tab" role="tab" aria-selected={tab === "board"} onClick={() => setTab("board")}>
-                DraftKings board
-              </button>
-              <button className="tab" role="tab" aria-selected={tab === "custom"} onClick={() => setTab("custom")}>
-                Custom / prop
-              </button>
+            <div className="seg-tabs" role="tablist">
+              <button role="tab" aria-selected={tab === "board"} onClick={() => setTab("board")}>Game lines</button>
+              <button role="tab" aria-selected={tab === "custom"} onClick={() => setTab("custom")}>Prop / other</button>
             </div>
 
             {tab === "board" && (
               <>
-                {!upcoming.length && <p className="t-note">No games left to bet this week.</p>}
+                {!upcoming.length && <p className="muted">No games left to bet this week.</p>}
                 {upcoming.map((g) => {
                   const by = (type: string, side: string) => g.markets.find((m) => m.type === type && m.side === side);
-                  const cols: [string, ReturnType<typeof by>[]][] = [
+                  const cols = [
                     ["Spread", [by("spread", g.away.abbr), by("spread", g.home.abbr)]],
-                    ["Moneyline", [by("ml", g.away.abbr), by("ml", g.home.abbr)]],
+                    ["Money", [by("ml", g.away.abbr), by("ml", g.home.abbr)]],
                     ["Total", [by("total", "over"), by("total", "under")]],
-                  ];
+                  ] as const;
                   return (
                     <div className="game" key={g.espnId}>
-                      <div className="game-top">
-                        <span className="game-name">
-                          {g.away.abbr} @ {g.home.abbr}
-                        </span>
-                        <span className="game-time">{kickoffFmt(g.kickoff)}</span>
+                      <div className="game-h">
+                        <b>{g.away.name} @ {g.home.name}</b>
+                        <span className="tiny faint">{kickoff(g.kickoff)}</span>
                       </div>
                       {!g.markets.length ? (
-                        <p className="t-note">No lines posted yet. Use Custom, or check back.</p>
+                        <p className="small muted" style={{ margin: 0 }}>Lines aren&rsquo;t posted yet.</p>
                       ) : (
                         <div className="mkts">
-                          {cols.map(([h]) => (
-                            <div key={h} className="mkt-h">
-                              {h}
-                            </div>
-                          ))}
+                          {cols.map(([h]) => <div key={h} className="mkt-h">{h}</div>)}
                           {[0, 1].map((row) =>
                             cols.map(([h, ms]) => {
                               const m = ms[row];
@@ -111,11 +98,7 @@ export default function LegPicker(p: Props) {
                               const takenBy = p.taken[key];
                               const mine = p.myKey === key;
                               const top =
-                                m.type === "total"
-                                  ? `${m.side === "over" ? "O" : "U"} ${m.line}`
-                                  : m.type === "spread"
-                                    ? `${m.side} ${m.line! > 0 ? "+" : ""}${m.line}`
-                                    : m.side;
+                                m.type === "total" ? `${m.side === "over" ? "O" : "U"} ${m.line}` : m.type === "spread" ? `${m.side} ${m.line! > 0 ? "+" : ""}${m.line}` : m.side;
                               return (
                                 <button
                                   key={key}
@@ -123,7 +106,7 @@ export default function LegPicker(p: Props) {
                                   disabled={pending || (!!takenBy && !mine)}
                                   title={takenBy && !mine ? `Taken by ${takenBy}` : m.label}
                                   aria-label={`${m.label} ${fmtOdds(m.odds)}${takenBy && !mine ? `, taken by ${takenBy}` : ""}`}
-                                  onClick={() => pick(key)}
+                                  onClick={() => run(() => fileBoardLeg(p.week, p.userId, key), close)}
                                 >
                                   <b>{top}</b>
                                   <small>{fmtOdds(m.odds)}</small>
@@ -136,42 +119,34 @@ export default function LegPicker(p: Props) {
                     </div>
                   );
                 })}
-                <p className="t-note">
-                  Odds are DraftKings&rsquo; current lines and get saved the moment you tap. Lines nobody can share: one person per side.
-                </p>
+                <p className="tiny faint">DraftKings lines, live. The price locks in when you tap. Each line can only be taken once.</p>
               </>
             )}
 
             {tab === "custom" && (
-              <div>
-                <p className="t-note" style={{ marginTop: 0 }}>
-                  For props and anything not on the board. Copy the odds from DraftKings. The commish grades custom legs.
-                </p>
+              <div className="card card-pad">
                 <label className="field">
                   <span>Game</span>
                   <select className="input" value={gameId} onChange={(e) => setGameId(e.target.value)}>
-                    <option value="">Pick the game…</option>
+                    <option value="">Choose a game…</option>
                     {upcoming.map((g) => (
-                      <option key={g.espnId} value={g.espnId}>
-                        {g.away.abbr} @ {g.home.abbr} · {kickoffFmt(g.kickoff)}
-                      </option>
+                      <option key={g.espnId} value={g.espnId}>{g.away.name} @ {g.home.name} · {kickoff(g.kickoff)}</option>
                     ))}
                   </select>
                 </label>
                 <label className="field">
-                  <span>The bet</span>
-                  <textarea className="input" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bijan Robinson anytime TD" />
+                  <span>Bet</span>
+                  <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Bijan Robinson anytime TD" />
                 </label>
                 <label className="field">
-                  <span>American odds</span>
+                  <span>Odds (from DraftKings)</span>
                   <input className="input" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="+150" inputMode="numeric" />
                 </label>
-                <p className="t-note" style={{ color: odds && !dec ? "var(--loss)" : undefined }}>
-                  {odds ? (dec ? `Decimal ${dec.toFixed(3)}` : "Odds go in as +150 or -115") : " "}
-                </p>
-                <button className="btn" disabled={pending || !dec || text.trim().length < 3 || !gameId} onClick={submitCustom}>
-                  File this leg
+                {odds && !dec && <p className="small" style={{ color: "var(--loss)", marginTop: -4 }}>Use American odds, like +150 or -115.</p>}
+                <button className="btn block" disabled={pending || !dec || text.trim().length < 3 || !gameId} onClick={() => run(() => fileCustomLeg(p.week, p.userId, text, Number(odds), gameId), close)}>
+                  Add leg
                 </button>
+                <p className="tiny faint" style={{ marginBottom: 0 }}>Props get graded by the commish after the game.</p>
               </div>
             )}
           </div>

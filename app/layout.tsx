@@ -9,9 +9,17 @@ import MePicker from "@/components/MePicker";
 
 export const metadata: Metadata = {
   title: "Parlay Hub",
-  description: "File your leg for this week's league parlay.",
+  description: "The weekly league parlay: top 8 file legs, last place books it.",
 };
-export const viewport: Viewport = { themeColor: "#0e1a17", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f5f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
+  ],
+};
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [cfg, session] = await Promise.all([getConfig(), getSession()]);
@@ -22,17 +30,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body>
-        <div className="wrap">
-          <header className="top">
+        <header className="topbar">
+          <div className="topbar-in">
             <Link href="/" className="brand">
-              <span className="brand-tag">PARLAY HUB</span>
-              <span className="brand-league">{cfg.leagueName}</span>
+              <b>Parlay Hub</b>
+              <span>{cfg.leagueName}</span>
             </Link>
             {teams.length > 0 && <MePicker me={session.me} teams={teams} />}
-          </header>
+          </div>
+        </header>
+        <div className="shell">
           <NavLinks />
-          {children}
-          <footer className="foot">ONE SLIP PER WEEK · TOP 8 FILE LEGS · LAST PLACE BOOKS IT</footer>
+          <main>{children}</main>
+          <footer className="foot">Top 8 file legs · last place books it</footer>
         </div>
       </body>
     </html>

@@ -1,59 +1,64 @@
 import "server-only";
-import { kv } from "./store";
 import { getConfig, getLiveWeek } from "./league";
 import { members, sleeper, type Member } from "./sleeper";
-import { simulate, type MatchupRow, type TeamOdds } from "./playoffs";
+import { scenarios, type ScenarioResult, type TeamScenario } from "./scenarios";
+import { buildTable, seed, winPts, type MatchupRow } from "./standings";
 
-export interface PlayoffTeam extends TeamOdds {
-  member: Member;
-  /** playoff % after each completed week, oldest first. */
-  history: { week: number; playoff: number }[];
-}
-
-export interface PlayoffData {
+export interface PlayoffView extends Omit<ScenarioResult, "teams"> {
+  teams: (TeamScenario & { member: Member })[];
   throughWeek: number;
   lastRegularWeek: number;
-  playoffTeams: number;
-  teams: PlayoffTeam[];
   regularSeasonOver: boolean;
-  sims: number;
+  /** The week being played right now, if it has live scores. */
+  live: { week: number; points: Record<number, number>; seedsIfHold: number[] } | null;
+  /** Teams whose seed would differ if ties were broken by points for (Sleeper's default). */
+  sleeperDiffers: number[];
 }
 
-const SIMS = 10000;
-
-export async function playoffData(): Promise<PlayoffData> {
+export async function playoffView(): Promise<PlayoffView> {
   const cfg = await getConfig();
   const liveWeek = await getLiveWeek();
-  const lg = await sleeper.league(cfg.leagueId);
+  const [lg, mems] = await Promise.all([sleeper.league(cfg.leagueId), members(cfg.leagueId)]);
   const lastRegularWeek = (lg.settings.playoff_week_start || 15) - 1;
   const playoffTeams = lg.settings.playoff_teams || 6;
-  // Weeks before Sleeper's current week are scored.
   const throughWeek = Math.min(lastRegularWeek, Math.max(0, liveWeek - 1));
 
-  const cacheKey = `playoffs:${cfg.season}:${throughWeek}:v1`;
-  const cached = await kv.get<PlayoffData>(cacheKey);
-  if (cached) return cached;
-
-  const mems = await members(cfg.leagueId);
   const weeks = Array.from({ length: lastRegularWeek }, (_, i) => i + 1);
   const rows = await Promise.all(weeks.map((w) => sleeper.matchups(cfg.leagueId, w).catch(() => [] as MatchupRow[])));
   const matchups: Record<number, MatchupRow[]> = Object.fromEntries(weeks.map((w, i) => [w, rows[i]]));
   const rosterIds = mems.map((m) => m.rosterId);
 
-  const history = new Map<number, { week: number; playoff: number }[]>(rosterIds.map((r) => [r, []]));
-  for (let k = 1; k <= throughWeek; k++) {
-    const snap = simulate({ rosterIds, matchups, throughWeek: k, lastRegularWeek, playoffTeams, sims: 3000, seed: k });
-    for (const t of snap) history.get(t.rosterId)!.push({ week: k, playoff: t.playoff });
+  const r = scenarios({ rosterIds, matchups, throughWeek, lastRegularWeek, playoffTeams });
+
+  // Live: if the current regular-season week has scores, who's in if they hold?
+  let live: PlayoffView["live"] = null;
+  const lw = throughWeek + 1;
+  if (lw <= lastRegularWeek && (matchups[lw] ?? []).some((m) => (m.points ?? 0) > 0)) {
+    const t = buildTable(rosterIds, matchups, lw);
+    const s = seed(winPts(t), t.pf, t.hw, t.hg);
+    const idx = new Map(rosterIds.map((id, i) => [id, i]));
+    const points: Record<number, number> = {};
+    for (const m of matchups[lw]) {
+      const i = idx.get(m.roster_id);
+      if (i != null) points[i] = m.points ?? 0;
+    }
+    live = { week: lw, points, seedsIfHold: s.order };
   }
 
-  const now = simulate({ rosterIds, matchups, throughWeek, lastRegularWeek, playoffTeams, sims: SIMS, seed: 99 });
-  const byRoster = new Map(mems.map((m) => [m.rosterId, m]));
-  const teams: PlayoffTeam[] = now
-    .map((t) => ({ ...t, member: byRoster.get(t.rosterId)!, history: history.get(t.rosterId) ?? [] }))
-    .sort((a, b) => b.playoff - a.playoff || b.wins - a.wins || b.pf - a.pf);
+  // Would Sleeper's points-for tiebreak seed anyone differently right now?
+  const base = buildTable(rosterIds, matchups, throughWeek);
+  const w = winPts(base);
+  const pfOrder = rosterIds.map((_, i) => i).sort((a, b) => w[b] - w[a] || base.pf[b] - base.pf[a]);
+  const ours = [...r.teams].sort((a, b) => a.seedNow - b.seedNow).map((t) => t.team);
+  const sleeperDiffers = ours.filter((t, i) => i < playoffTeams + 1 && pfOrder[i] !== t);
 
-  const data: PlayoffData = { throughWeek, lastRegularWeek, playoffTeams, teams, regularSeasonOver: throughWeek >= lastRegularWeek, sims: SIMS };
-  // Only cache once a week is truly in the books.
-  if (throughWeek > 0) await kv.set(cacheKey, data);
-  return data;
+  return {
+    ...r,
+    teams: r.teams.map((t) => ({ ...t, member: mems[t.team] })),
+    throughWeek,
+    lastRegularWeek,
+    regularSeasonOver: throughWeek >= lastRegularWeek,
+    live,
+    sleeperDiffers,
+  };
 }
