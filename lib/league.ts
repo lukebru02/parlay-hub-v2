@@ -18,7 +18,7 @@ export const getConfig = cache(async (): Promise<Config> => {
   return {
     leagueId,
     season,
-    unit: Number(process.env.STAKE || 10),
+    unit: Number(process.env.STAKE || 5), // dollars the booker puts on each parlay
     commishId: process.env.COMMISH_USER_ID || "976686645556633600",
     leagueName: leagueName || "League",
   };

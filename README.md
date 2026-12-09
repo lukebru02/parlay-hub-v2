@@ -24,7 +24,7 @@ The weekly league parlay for **Arch White**. Each week the top 8 scorers each fi
 ### Where V2 differs from V1's numbers (on purpose)
 
 - **Qualified and booked counts:** V1 counted weeks 14–18 before they happened (all-zero standings). V2 counts only real weeks.
-- **Busted slips:** a slip is busted as soon as any leg loses. V1 waited for every leg to be graded, so weeks 6 and 13 never counted. League P&L is therefore −$130 in V2 versus −$110 in V1.
+- **Busted slips:** a slip is busted as soon as any leg loses. V1 waited for every leg to be graded, so weeks 6 and 13 never counted. V2 counts 13 busted slips where V1 counted 11.
 - **Week 3:** a 9th leg filed by a team outside the top 8 is kept but marked "not counted".
 - **Week 12:** x - Worms never filed a leg. V2 shows that as a missed leg rather than a loss.
 
@@ -45,7 +45,7 @@ Already deployed: the Vercel project `parlay-hub-v2` is linked to this repo, so 
    | `V1_URL` | `https://arch-white-parlay-hub-git-main-j-frohocks-projects.vercel.app` | for the cutover |
    | `SLEEPER_LEAGUE_ID` | `1375691402993729536` | optional (this is the default) |
    | `COMMISH_USER_ID` | Sleeper user id of whoever books week 1 | optional (defaults to JFro1) |
-   | `STAKE` | `10` | optional |
+   | `STAKE` | `5` | optional (dollars per parlay; default 5) |
 
 4. **Redeploy** (Deployments → ⋯ → Redeploy) so the new variables take effect.
 5. Open the site. The V1 history imports itself on the first visit.

@@ -19,6 +19,12 @@ describe("ESPN board", () => {
     expect(labels).toContain("Chiefs/Bengals over 47.5 -112");
     expect(kc.markets.every((m) => m.dkEvent === "34118149" && m.dkOutcome)).toBe(true);
   });
+  it("only ever uses DraftKings prices", () => {
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "espn14.json"), "utf8"));
+    for (const e of raw.events) for (const o of e.competitions[0].odds ?? []) o.provider.name = "Some Other Book";
+    expect(parseScoreboard(raw).every((g) => g.markets.length === 0)).toBe(true);
+  });
+
   it("pulls DK ids out of ESPN's gateway link", () => {
     const href = "https://sportsbook.draftkings.com/gateway?s=__s__&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F34118149%3Foutcomes%3D0ML84695582_1";
     expect(parseDkLink(href)).toEqual({ dkEvent: "34118149", dkOutcome: "0ML84695582_1" });

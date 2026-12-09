@@ -80,7 +80,8 @@ export function parseScoreboard(json: any): Game[] {
       away,
       markets: [],
     };
-    const o = (c.odds ?? []).find((x: any) => /draftkings/i.test(x?.provider?.name ?? "")) ?? c.odds?.[0];
+    // DraftKings only: if DK has no line for a game, show none rather than another book's price.
+    const o = (c.odds ?? []).find((x: any) => /draftkings/i.test(x?.provider?.name ?? ""));
     if (o) game.markets = parseMarkets(o, game);
     return game;
   });
