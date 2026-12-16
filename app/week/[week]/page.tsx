@@ -162,7 +162,7 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
                   )}
                   {leg?.ai && (
                     <div className="readas">
-                      <span>Read as <b>{leg.ai.interp.reading}</b>{leg.ai.interp.confidence !== "high" ? ` (${leg.ai.interp.confidence} confidence)` : ""}</span>
+                      <span>Read as <b>{leg.ai.reading}</b>{leg.ai.confidence !== "high" ? ` (${leg.ai.confidence} confidence)` : ""}</span>
                       {leg.ai.evidence && <span>{leg.ai.evidence}</span>}
                       {!leg.grade && <span className="warn-text">Waiting on the commish{leg.ai.problem ? `: ${leg.ai.problem}` : "."}</span>}
                     </div>

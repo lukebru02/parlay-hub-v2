@@ -57,11 +57,11 @@ export async function aiGradeWeek(season: string, n: number, opts: { reread?: bo
       );
       for (const p of toRead) {
         const interp = readings.get(p.userId);
-        if (interp) p.leg.ai = { interp, at: Date.now() };
+        if (interp) p.leg.ai = { reading: interp.reading, confidence: interp.confidence, interp, at: Date.now() };
       }
     }
 
-    const needBoxes = pending.some((p) => p.leg.ai && (p.leg.ai.interp.kind === "player_td" || p.leg.ai.interp.kind === "player_stat"));
+    const needBoxes = pending.some((p) => p.leg.ai?.interp && (p.leg.ai.interp.kind === "player_td" || p.leg.ai.interp.kind === "player_stat"));
     const boxes: Boxes = new Map();
     if (needBoxes) {
       await Promise.all(
@@ -77,7 +77,7 @@ export async function aiGradeWeek(season: string, n: number, opts: { reread?: bo
 
     for (const p of pending) {
       const ai = p.leg.ai;
-      if (!ai) {
+      if (!ai?.interp) {
         res.needsCommish++;
         continue;
       }

@@ -35,9 +35,11 @@ export interface Leg {
   kickoff?: string;
   grade?: Grade | null;
   gradedBy?: "auto" | "ai" | "commish" | "v1";
-  /** For typed-in legs: how Claude read it, and what the box score said. */
+  /** For typed-in legs: how the leg was read, and what the box score said. */
   ai?: {
-    interp: import("./resolve").Interpretation;
+    reading: string;
+    confidence: "high" | "medium" | "low";
+    interp?: import("./resolve").Interpretation;
     at: number;
     evidence?: string;
     /** Why it wasn't graded automatically (left for the commish). */
