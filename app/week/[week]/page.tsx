@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { aiGradeWeek, pendingTyped, weekFinished } from "@/lib/aigrade";
+import { aiConfigured } from "@/lib/interpret";
 import { notFound } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { getConfig } from "@/lib/league";
@@ -10,7 +13,6 @@ import { gameFor, legLocked } from "@/lib/rules";
 import { liveStatus } from "@/lib/grade";
 import { marketKey, type Game } from "@/lib/espn-parse";
 import { fmtMoney, fmtOdds, parlayDecimal, toAmerican } from "@/lib/odds";
-import { dkLegLink, dkSlipLink } from "@/lib/dk";
 import type { Leg } from "@/lib/types";
 import LegPicker from "@/components/LegPicker";
 import PlacePanel from "@/components/PlacePanel";
@@ -69,6 +71,11 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
         {n !== liveWeek && <Link className="btn secondary" href={`/week/${liveWeek}`}>Go to this week</Link>}
       </>
     );
+  }
+
+  // Once the week is over, read and grade typed-in legs in the background (doesn't slow this page).
+  if (aiConfigured() && weekFinished(games) && pendingTyped(doc).length) {
+    after(() => aiGradeWeek(cfg.season, n).catch(() => {}));
   }
 
   const rows = slipLegs(doc);
@@ -148,9 +155,16 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
                       {gameLine(g) && <span>{gameLine(g)}</span>}
                       {live && <span className={`badge ${live === "win" ? "win" : live === "loss" ? "loss" : ""}`}>{live === "win" ? "Covering" : live === "push" ? "On the number" : "Not covering"}</span>}
                       {!leg.grade && !live && locked && <span className="badge plain">Locked</span>}
-                      {leg.source === "custom" && <span className="badge plain">Prop</span>}
+                      {(leg.source === "custom" || leg.source === "v1") && !leg.ai && !leg.grade && <span className="badge plain">Typed in</span>}
                       {filedBy && <span>added by {filedBy}</span>}
                       {open && !locked && <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.name} isMe={isMe} variant="link" />}
+                    </div>
+                  )}
+                  {leg?.ai && (
+                    <div className="readas">
+                      <span>Read as <b>{leg.ai.interp.reading}</b>{leg.ai.interp.confidence !== "high" ? ` (${leg.ai.interp.confidence} confidence)` : ""}</span>
+                      {leg.ai.evidence && <span>{leg.ai.evidence}</span>}
+                      {!leg.grade && <span className="warn-text">Waiting on the commish{leg.ai.problem ? `: ${leg.ai.problem}` : "."}</span>}
                     </div>
                   )}
                   {session.isCommish && leg && (leg.grade || now > new Date(leg.market?.kickoff ?? leg.kickoff ?? 0).getTime()) && (
@@ -160,6 +174,7 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
                 <div className="li-end">
                   <div className={leg?.grade === "win" ? "pos" : leg?.grade === "loss" ? "neg" : ""}>{leg ? fmtOdds(leg.odds) : ""}</div>
                   {leg?.grade && <span className={`badge ${leg.grade === "push" ? "" : leg.grade} mt`} style={{ marginTop: 6 }}>{leg.grade === "win" ? "Won" : leg.grade === "loss" ? "Lost" : "Push"}</span>}
+                  {leg?.grade && (leg.gradedBy === "auto" || leg.gradedBy === "ai") && <div className="tiny faint" style={{ marginTop: 4 }}>auto</div>}
                 </div>
               </li>
             );
@@ -183,9 +198,6 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
         <PlacePanel
           week={n}
           bookerTeam={booker?.name ?? null}
-          dkLink={dkSlipLink(legs)}
-          dkLegs={legs.map((l) => ({ label: l.leg, href: dkLegLink(l) })).filter((x): x is { label: string; href: string } => !!x.href)}
-          customCount={legs.filter((l) => !l.market).length}
           combinedOdds={combined}
           unit={cfg.unit}
           placed={doc.placed}

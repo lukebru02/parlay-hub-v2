@@ -7,6 +7,9 @@ import { marketKey } from "@/lib/espn-parse";
 import { checkFile, legLocked } from "@/lib/rules";
 import { loadWeek, saveWeek } from "@/lib/weeks";
 import { importV1 } from "@/lib/import";
+import { aiGradeAll } from "@/lib/aigrade";
+import { aiConfigured } from "@/lib/interpret";
+import { getConfig } from "@/lib/league";
 import { getLiveWeek } from "@/lib/league";
 import type { Grade, Leg } from "@/lib/types";
 
@@ -200,6 +203,20 @@ export async function adminImport(source: "bundle" | "live"): Promise<ActionResu
     const r = await importV1(source);
     refresh();
     return { ok: true, message: `Imported weeks ${r.imported.join(", ") || "none"}${r.skipped.length ? `; kept V2 weeks ${r.skipped.join(", ")}` : ""}.` };
+  });
+}
+
+export async function adminAiGrade(): Promise<ActionResult> {
+  return commishOnly(async () => {
+    const [cfg, live] = await Promise.all([getConfig(), getLiveWeek()]);
+    if (!aiConfigured()) return fail("Add ANTHROPIC_API_KEY in Vercel first.");
+    const results = await aiGradeAll(cfg.season, live);
+    refresh();
+    if (!results.length) return { ok: true, message: "No typed-in legs waiting on a result." };
+    return {
+      ok: true,
+      message: results.map((r) => `Week ${r.week}: ${r.skipped ? r.skipped : `${r.graded} graded${r.needsCommish ? `, ${r.needsCommish} left for you` : ""}`}`).join(" · "),
+    };
   });
 }
 

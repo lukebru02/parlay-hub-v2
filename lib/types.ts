@@ -27,14 +27,22 @@ export interface Leg {
   book: string;
   /** Filed at (ms). */
   at: number;
-  /** "dk" = picked from the board, "custom" = typed in, "v1" = imported. */
+  /** "dk" = a preset game line, "custom" = typed in, "v1" = imported from V1. */
   source: "dk" | "custom" | "v1";
   market?: Market;
   /** For custom legs: which game it rides on (locks at kickoff, helps grading). */
   espnId?: string;
   kickoff?: string;
   grade?: Grade | null;
-  gradedBy?: "auto" | "commish" | "v1";
+  gradedBy?: "auto" | "ai" | "commish" | "v1";
+  /** For typed-in legs: how Claude read it, and what the box score said. */
+  ai?: {
+    interp: import("./resolve").Interpretation;
+    at: number;
+    evidence?: string;
+    /** Why it wasn't graded automatically (left for the commish). */
+    problem?: string;
+  };
   /** The team this device said it was when the leg was filed (no logins, so just a hint). */
   filedBy?: string | null;
   /** V1 quirk: a leg filed by someone outside the slip (week 3). Kept, not counted. */

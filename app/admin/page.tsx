@@ -4,7 +4,8 @@ import { kv, usingRedis } from "@/lib/store";
 import { allWeeks } from "@/lib/weeks";
 import { slipLegs } from "@/lib/stats";
 import Link from "next/link";
-import { CommishSignIn, ImportButtons, SignOut } from "@/components/AdminTools";
+import { AiGradeButton, CommishSignIn, ImportButtons, SignOut } from "@/components/AdminTools";
+import { aiConfigured } from "@/lib/interpret";
 
 export const dynamic = "force-dynamic";
 
@@ -41,8 +42,14 @@ export default async function AdminPage() {
               ))}
             </ul>
           ) : (
-            <p className="small muted" style={{ margin: "6px 0 0" }}>All caught up. Game-line legs grade themselves when games go final.</p>
+            <p className="small muted" style={{ margin: "6px 0 0" }}>All caught up.</p>
           )}
+          <p className="small muted" style={{ margin: "10px 0 12px" }}>
+            Preset lines grade themselves when their game ends. Typed-in legs get read and graded from the box scores once the whole week is over
+            (daily, or when someone opens that week). Anything it isn&rsquo;t sure about stays here for you.
+            {!aiConfigured() && <b> Reading typed-in legs is off until ANTHROPIC_API_KEY is added in Vercel.</b>}
+          </p>
+          <AiGradeButton ready={aiConfigured()} />
         </div>
         <div className="divider" />
         <div className="card-pad">

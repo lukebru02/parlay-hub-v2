@@ -9,9 +9,6 @@ import { useAction } from "./useAction";
 interface Props {
   week: number;
   bookerTeam: string | null;
-  dkLink: string | null;
-  dkLegs: { label: string; href: string }[];
-  customCount: number;
   combinedOdds: number | null;
   unit: number;
   placed: Placement | null;
@@ -33,31 +30,13 @@ export default function PlacePanel(p: Props) {
         {p.placed && <span className="badge live">Placed</span>}
       </div>
       <div className="card-pad" style={{ paddingTop: 6 }}>
-        <p className="small muted" style={{ margin: "0 0 12px" }}>
+        <p className="small muted" style={{ margin: 0 }}>
           {p.placed
             ? `Placed${p.placed.odds ? ` at ${fmtOdds(p.placed.odds)}` : ""} for ${fmtMoney(p.placed.stake)}.`
             : p.allFiled
-              ? `${p.bookerTeam ?? "The booker"}: one tap loads every leg into DraftKings.`
+              ? `${p.bookerTeam ?? "The booker"}: every leg is in. Place it, then log the ticket below.`
               : `${p.bookerTeam ?? "The booker"} places it once every leg is in.`}
         </p>
-        <div className="btn-row">
-          {p.dkLink && <a className="btn dk" href={p.dkLink} target="_blank" rel="noopener noreferrer" style={{ flex: "1 1 200px" }}>Open in DraftKings</a>}
-        </div>
-        {p.customCount > 0 && (
-          <p className="tiny faint" style={{ margin: "10px 0 0" }}>
-            {p.customCount === 1 ? "1 prop isn't" : `${p.customCount} props aren't`} on the DraftKings link. Add {p.customCount === 1 ? "it" : "them"} by hand.
-          </p>
-        )}
-        {p.dkLegs.length > 1 && (
-          <details className="mt">
-            <summary className="small muted">Add legs one at a time instead</summary>
-            <div className="btn-row mt">
-              {p.dkLegs.map((l) => (
-                <a key={l.href} className="btn sm outline" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
-              ))}
-            </div>
-          </details>
-        )}
       </div>
 
       {p.editable && !p.placed && p.allFiled && (

@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { adminImport, commishSignIn, commishSignOut } from "@/app/actions";
+import { adminAiGrade, adminImport, commishSignIn, commishSignOut } from "@/app/actions";
 import { useAction } from "./useAction";
 
 export function CommishSignIn() {
@@ -41,5 +41,17 @@ export function SignOut() {
     <form action={commishSignOut}>
       <button className="btn sm outline">Lock commish tools on this device</button>
     </form>
+  );
+}
+
+export function AiGradeButton({ ready }: { ready: boolean }) {
+  const { run, pending, Toast } = useAction();
+  return (
+    <>
+      <button className="btn secondary" disabled={pending || !ready} onClick={() => run(() => adminAiGrade())}>
+        {pending ? "Reading legs…" : "Grade typed-in legs now"}
+      </button>
+      <Toast />
+    </>
   );
 }

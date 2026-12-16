@@ -3,6 +3,7 @@ import type { Market, MarketType } from "./types";
 /** Pure parsing of ESPN's NFL scoreboard JSON. No network here so it can be unit-tested. */
 
 export interface Team {
+  id: string;
   abbr: string;
   name: string; // "Chiefs"
   full: string; // "Kansas City Chiefs"
@@ -53,6 +54,7 @@ export function parseDkLink(href: string | undefined): { dkEvent?: string; dkOut
 
 function team(c: any): Team {
   return {
+    id: String(c.team?.id ?? ""),
     abbr: c.team?.abbreviation ?? "?",
     name: c.team?.shortDisplayName || c.team?.name || c.team?.abbreviation || "?",
     full: c.team?.displayName ?? "",

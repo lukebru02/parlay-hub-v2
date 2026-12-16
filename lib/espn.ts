@@ -14,3 +14,10 @@ export async function weekIsFinal(season: string, week: number): Promise<boolean
   const games = await scoreboard(season, week);
   return games.length > 0 && games.every((g) => g.completed);
 }
+
+/** A game's box score. Final games don't change, so a few minutes of caching is plenty. */
+export async function boxScore(eventId: string): Promise<unknown> {
+  const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${eventId}`, { next: { revalidate: 300 } });
+  if (!r.ok) throw new Error(`ESPN box score ${eventId}: HTTP ${r.status}`);
+  return r.json();
+}
