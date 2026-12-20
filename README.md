@@ -12,7 +12,7 @@ The weekly league parlay for **Arch White**. Each week the top 8 scorers each fi
   - Only the top 8 can file.
   - Two teams can't take the same preset line or opposite sides of one game.
   - Only the current week is open (the commish can edit any week).
-  - No locking: legs can be added or changed any time during the week; placing the bet is handled by the league.
+  - Legs can be added or changed any time during the week. Once every game of the week is final they're locked for good and graded (game lines right away, typed-in legs Tuesday morning). Placing the bet is handled by the league.
 - **One tap to place.** "Open slip in DraftKings" loads every board leg into the bet slip. The booker then logs the ticket odds and, if it hits, the payout.
 - **Auto-grading.** Preset lines (spreads, moneylines, totals) grade themselves from ESPN final scores. Typed-in legs are graded once a week (Tuesday morning) by a scheduled Claude session: it reads each leg ("ARSB TD", "Mason Rudolph 175+", "Pollard"), checks the real box score, and saves the result with how it read the leg and the deciding stat. Anything unclear stays with the commish. It uses `GET /api/grader/pending` and `POST /api/grader/grade` (commish PIN in `x-commish-pin`). Setting `ANTHROPIC_API_KEY` in Vercel would instead let the app do this itself.
 - **Live sweat.** During games each leg shows the score and whether it's covering. The page refreshes every minute.

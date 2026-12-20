@@ -26,6 +26,8 @@ export const getConfig = cache(async (): Promise<Config> => {
 
 /** The NFL week we're currently picking legs for. */
 export const getLiveWeek = cache(async (): Promise<number> => {
+  // Testing only (never set on Vercel): pretend a different week is current.
+  if (process.env.FORCE_LIVE_WEEK) return Number(process.env.FORCE_LIVE_WEEK);
   try {
     const s = await sleeper.state();
     if (s.season_type === "post") return 18;

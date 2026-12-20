@@ -7,7 +7,7 @@ import { marketKey } from "@/lib/espn-parse";
 import { checkFile } from "@/lib/rules";
 import { loadWeek, saveWeek } from "@/lib/weeks";
 import { importV1 } from "@/lib/import";
-import { aiGradeAll } from "@/lib/aigrade";
+import { aiGradeAll, weekFinished } from "@/lib/aigrade";
 import { aiConfigured } from "@/lib/interpret";
 import { getConfig } from "@/lib/league";
 import { getLiveWeek } from "@/lib/league";
@@ -54,6 +54,7 @@ export async function fileBoardLeg(week: number, userId: string, key: string): P
     if (!doc) return fail("This week isn't open.");
     // Re-read the board so the saved odds are the real current price.
     const games = await scoreboard(doc.season, week, true);
+    if (weekFinished(games) && !s.isCommish) return fail(`Week ${week} is over, so legs are final.`);
     const market = games.flatMap((g) => g.markets).find((m) => marketKey(m) === key);
     if (!market) return fail("That line just came off the board. Refresh and pick again.");
     const err = checkFile(doc, userId, { kind: "board", market }, Date.now(), s.isCommish);
@@ -75,6 +76,7 @@ export async function fileCustomLeg(week: number, userId: string, text: string, 
     const { doc } = await loadWeek(week);
     if (!doc) return fail("This week isn't open.");
     const games = await scoreboard(doc.season, week, true);
+    if (weekFinished(games) && !s.isCommish) return fail(`Week ${week} is over, so legs are final.`);
     const game = games.find((g) => g.espnId === espnId);
     if (!game) return fail("Pick the game this bet is on.");
     const err = checkFile(doc, userId, { kind: "custom", text, odds, game }, Date.now(), s.isCommish);
@@ -106,6 +108,7 @@ export async function removeLeg(week: number, userId: string): Promise<ActionRes
     const { doc } = await loadWeek(week);
     const leg = doc?.legs[userId];
     if (!doc || !leg) return fail("No leg to remove.");
+    if (!s.isCommish && weekFinished(await scoreboard(doc.season, week, true))) return fail(`Week ${week} is over, so legs are final.`);
     delete doc.legs[userId];
     await saveWeek(doc);
     refresh(week);

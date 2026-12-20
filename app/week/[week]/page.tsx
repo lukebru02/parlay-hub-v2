@@ -89,8 +89,9 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
   const me = session.me;
   const myRow = rows.find((r) => r.member.userId === me);
   const isCurrent = n === liveWeek;
-  // No locking: the current week stays editable all week.
-  const open = isCurrent && doc.final;
+  // Editable all week; final once every game of the week is over.
+  const weekOver = weekFinished(games);
+  const open = isCurrent && doc.final && !weekOver;
   const anyLive = games.some((g) => g.state === "in") || (open && isCurrent);
   const taken: Record<string, string> = {};
   for (const r of filed) if (r.leg!.market) taken[marketKey(r.leg!.market)] = r.member.name;
@@ -102,6 +103,12 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
       {anyLive && <AutoRefresh seconds={60} />}
       {header}
       {note && <div className="banner warn">{note}</div>}
+      {weekOver && (
+        <div className="banner plain">
+          Week {n} is over, so legs are final.
+          {slipLegs(doc).some((x) => x.leg && !x.leg.grade) ? " Game lines grade themselves; typed-in legs get graded Tuesday morning." : ""}
+        </div>
+      )}
 
       {myRow && open && (
         <div className="banner">
