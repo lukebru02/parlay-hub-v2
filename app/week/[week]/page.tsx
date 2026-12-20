@@ -147,17 +147,23 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
                     {isMe && <span className="you">You</span>}
                     {doc.mode !== "all" && <span className="faint num">#{member.rank} · {member.points.toFixed(1)}</span>}
                   </div>
-                  {leg && <div className={`li-bet ${leg.grade === "win" ? "win" : leg.grade === "loss" ? "loss" : ""}`}>{leg.leg}</div>}
+                  {leg && open && !locked ? (
+                    <div className="li-bet">
+                      <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label={leg.leg} userId={member.userId} team={member.name} isMe={isMe} variant="bet" />
+                    </div>
+                  ) : (
+                    leg && <div className={`li-bet ${leg.grade === "win" ? "win" : leg.grade === "loss" ? "loss" : ""}`}>{leg.leg}</div>
+                  )}
                   {!leg && !open && <div className="li-sub">No leg</div>}
                   {!leg && open && <LegPicker week={n} games={games} taken={taken} myKey={null} hasLeg={false} label="Add leg" userId={member.userId} team={member.name} isMe={isMe} />}
                   {leg && (
                     <div className="li-meta">
                       {gameLine(g) && <span>{gameLine(g)}</span>}
                       {live && <span className={`badge ${live === "win" ? "win" : live === "loss" ? "loss" : ""}`}>{live === "win" ? "Covering" : live === "push" ? "On the number" : "Not covering"}</span>}
-                      {!leg.grade && !live && locked && <span className="badge plain">Locked</span>}
+                      {!leg.grade && !live && locked && <span className="badge plain">{g ? `Locked: ${g.away.abbr} @ ${g.home.abbr} started` : "Locked"}</span>}
                       {(leg.source === "custom" || leg.source === "v1") && !leg.ai && !leg.grade && <span className="badge plain">Typed in</span>}
                       {filedBy && <span>added by {filedBy}</span>}
-                      {open && !locked && <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.name} isMe={isMe} variant="link" />}
+                      {open && !locked && <LegPicker week={n} games={games} taken={taken} myKey={leg.market ? marketKey(leg.market) : null} hasLeg label="Change" userId={member.userId} team={member.name} isMe={isMe} variant="change" />}
                     </div>
                   )}
                   {leg?.ai && (

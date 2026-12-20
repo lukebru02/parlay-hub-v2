@@ -18,7 +18,8 @@ interface Props {
   userId: string;
   team: string;
   isMe: boolean;
-  variant?: "primary" | "add" | "link";
+  /** "bet": the pick itself is the button (tap your leg to change it). */
+  variant?: "primary" | "add" | "link" | "bet" | "change";
 }
 
 const kickoff = (iso: string) =>
@@ -41,6 +42,10 @@ export default function LegPicker(p: Props) {
       <button className="btn" onClick={() => setOpen(true)}>{p.label}</button>
     ) : p.variant === "link" ? (
       <button className="link" onClick={() => setOpen(true)}>{p.label}</button>
+    ) : p.variant === "bet" ? (
+      <button className="bet-btn" onClick={() => setOpen(true)} aria-label={`${p.label}. Tap to change`}>{p.label}</button>
+    ) : p.variant === "change" ? (
+      <button className="btn sm outline change-btn" onClick={() => setOpen(true)}>{p.label}</button>
     ) : (
       <button className="add" onClick={() => setOpen(true)}>+ {p.label}</button>
     );
@@ -127,7 +132,7 @@ export default function LegPicker(p: Props) {
             {tab === "custom" && (
               <div className="card card-pad">
                 <label className="field">
-                  <span>Game</span>
+                  <span>Game this bet is on</span>
                   <select className="input" value={gameId} onChange={(e) => setGameId(e.target.value)}>
                     <option value="">Choose a game…</option>
                     {upcoming.map((g) => (
@@ -135,6 +140,7 @@ export default function LegPicker(p: Props) {
                     ))}
                   </select>
                 </label>
+                <p className="tiny faint" style={{ margin: "-6px 0 12px" }}>Your pick locks when this game kicks off, so pick the game the player or team is actually in.</p>
                 <label className="field">
                   <span>Bet</span>
                   <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Bijan Robinson anytime TD" />
