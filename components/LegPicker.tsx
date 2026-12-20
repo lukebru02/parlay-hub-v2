@@ -135,12 +135,12 @@ export default function LegPicker(p: Props) {
                   <span>Game this bet is on</span>
                   <select className="input" value={gameId} onChange={(e) => setGameId(e.target.value)}>
                     <option value="">Choose a game…</option>
-                    {upcoming.map((g) => (
-                      <option key={g.espnId} value={g.espnId}>{g.away.name} @ {g.home.name} · {kickoff(g.kickoff)}</option>
+                    {p.games.map((g) => (
+                      <option key={g.espnId} value={g.espnId}>{g.away.name} @ {g.home.name} · {g.completed ? "final" : g.state === "in" ? "live" : kickoff(g.kickoff)}</option>
                     ))}
                   </select>
                 </label>
-                <p className="tiny faint" style={{ margin: "-6px 0 12px" }}>Your pick locks when this game kicks off, so pick the game the player or team is actually in.</p>
+                <p className="tiny faint" style={{ margin: "-6px 0 12px" }}>Pick the game the player or team is actually in; it&rsquo;s used to grade the bet.</p>
                 <label className="field">
                   <span>Bet</span>
                   <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Bijan Robinson anytime TD" />

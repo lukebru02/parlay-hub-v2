@@ -35,12 +35,6 @@ export function gameFor(leg: Pick<Leg, "market" | "espnId">, games: Game[]): Gam
   return id ? games.find((g) => g.espnId === id) : undefined;
 }
 
-/** A leg is locked once its game kicks off. */
-export function legLocked(leg: Pick<Leg, "market" | "kickoff">, now: number): boolean {
-  const k = leg.market?.kickoff ?? leg.kickoff;
-  return k ? new Date(k).getTime() <= now : false;
-}
-
 export type FileRequest =
   | { kind: "board"; market: BoardMarket }
   | { kind: "custom"; text: string; odds: number; game: Game };
@@ -49,16 +43,9 @@ export type FileRequest =
 export function checkFile(doc: WeekDoc, userId: string, req: FileRequest, now: number, asCommish = false): string | null {
   if (!doc.standings.length) return "Standings for this week aren't in yet.";
   if (!doc.final) return "Last week's scores aren't final yet. Legs open once Monday night wraps.";
-  if (doc.locked) return "The commish locked this slip.";
-  if (doc.placed) return "This slip has already been placed.";
   if (!slipMembers(doc).some((s) => s.userId === userId)) return "They didn't finish in the top 8 last week, so no leg this week.";
 
-  const existing = doc.legs[userId];
-  if (existing && legLocked(existing, now) && !asCommish) return "Your current leg's game already kicked off, so it's locked in.";
-
-  const kickoff = req.kind === "board" ? req.market.kickoff : req.game.kickoff;
-  if (new Date(kickoff).getTime() <= now) return "That game already kicked off.";
-
+  // No locking: picks can be added or changed any time during the week.
   if (req.kind === "board") {
     const key = marketKey(req.market);
     const dupe = Object.entries(doc.legs).find(([uid, l]) => uid !== userId && l.market && marketKey(l.market) === key && !l.extra);

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { commishLogin, commishLogout, getSession, setMe } from "@/lib/auth";
 import { scoreboard } from "@/lib/espn";
 import { marketKey } from "@/lib/espn-parse";
-import { checkFile, legLocked } from "@/lib/rules";
+import { checkFile } from "@/lib/rules";
 import { loadWeek, saveWeek } from "@/lib/weeks";
 import { importV1 } from "@/lib/import";
 import { aiGradeAll } from "@/lib/aigrade";
@@ -94,7 +94,7 @@ export async function fileCustomLeg(week: number, userId: string, text: string, 
     await saveWeek(doc);
     if (!s.me) await setMe(userId);
     refresh(week);
-    return { ok: true, message: "Custom leg filed. The commish grades this one." };
+    return { ok: true, message: "Leg filed." };
   });
 }
 
@@ -106,8 +106,6 @@ export async function removeLeg(week: number, userId: string): Promise<ActionRes
     const { doc } = await loadWeek(week);
     const leg = doc?.legs[userId];
     if (!doc || !leg) return fail("No leg to remove.");
-    if ((doc.placed || doc.locked) && !s.isCommish) return fail("The slip is locked in.");
-    if (legLocked(leg, Date.now()) && !s.isCommish) return fail("That game already kicked off.");
     delete doc.legs[userId];
     await saveWeek(doc);
     refresh(week);
@@ -184,17 +182,6 @@ export async function gradeLeg(week: number, userId: string, grade: Grade | null
     await saveWeek(doc);
     refresh(week);
     return { ok: true };
-  });
-}
-
-export async function setLocked(week: number, locked: boolean): Promise<ActionResult> {
-  return commishOnly(async () => {
-    const { doc } = await loadWeek(week);
-    if (!doc) return fail("No slip.");
-    doc.locked = locked;
-    await saveWeek(doc);
-    refresh(week);
-    return { ok: true, message: locked ? "Slip locked." : "Slip unlocked." };
   });
 }
 

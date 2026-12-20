@@ -29,8 +29,8 @@ describe("filing rules", () => {
   it("blocks before scores are final", () => {
     expect(checkFile(doc({ final: false }), "u0", { kind: "board", market: mkt() }, now)).toMatch(/final/);
   });
-  it("blocks games that already kicked off", () => {
-    expect(checkFile(doc(), "u0", { kind: "board", market: mkt({ kickoff: "2026-12-10T01:00Z" }) }, now)).toMatch(/kicked off/);
+  it("no locking: a pick on a game that already started is allowed", () => {
+    expect(checkFile(doc(), "u0", { kind: "board", market: mkt({ kickoff: "2026-12-10T01:00Z" }) }, now)).toBeNull();
   });
   it("blocks duplicates and opposite sides", () => {
     const taken = doc({ legs: { u1: { leg: "Chiefs -2.5", odds: -119, book: "DK", at: 0, source: "dk", market: mkt() } } });
@@ -38,12 +38,12 @@ describe("filing rules", () => {
     expect(checkFile(taken, "u0", { kind: "board", market: mkt({ side: "CIN", line: 2.5 }) }, now)).toMatch(/other side/);
     expect(checkFile(taken, "u0", { kind: "board", market: mkt({ type: "ml" }) }, now)).toBeNull();
   });
-  it("locks your leg once its game starts", () => {
+  it("no locking: you can change your pick after its game starts", () => {
     const started = doc({ legs: { u0: { leg: "x", odds: -110, book: "DK", at: 0, source: "dk", market: mkt({ kickoff: "2026-12-10T01:00Z" }) } } });
-    expect(checkFile(started, "u0", { kind: "board", market: mkt() }, now)).toMatch(/locked in/);
+    expect(checkFile(started, "u0", { kind: "board", market: mkt() }, now)).toBeNull();
   });
-  it("blocks once placed or locked", () => {
-    expect(checkFile(doc({ locked: true }), "u0", { kind: "board", market: mkt() }, now)).toMatch(/locked/);
-    expect(checkFile(doc({ placed: { at: 0, by: "u9", odds: 20000, stake: 10 } }), "u0", { kind: "board", market: mkt() }, now)).toMatch(/placed/);
+  it("no locking: placed or locked slips can still be edited", () => {
+    expect(checkFile(doc({ locked: true }), "u0", { kind: "board", market: mkt() }, now)).toBeNull();
+    expect(checkFile(doc({ placed: { at: 0, by: "u9", odds: 20000, stake: 10 } }), "u0", { kind: "board", market: mkt() }, now)).toBeNull();
   });
 });

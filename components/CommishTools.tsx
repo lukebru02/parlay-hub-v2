@@ -1,5 +1,5 @@
 "use client";
-import { adminResync, gradeLeg, setLocked } from "@/app/actions";
+import { adminResync, gradeLeg } from "@/app/actions";
 import type { Grade } from "@/lib/types";
 import { useAction } from "./useAction";
 
@@ -18,12 +18,11 @@ export function GradeButtons({ week, userId, grade }: { week: number; userId: st
   );
 }
 
-export function SlipCommishBar({ week, locked }: { week: number; locked: boolean }) {
+export function SlipCommishBar({ week }: { week: number }) {
   const { run, pending, Toast } = useAction();
   return (
     <div className="btn-row mt">
       <button className="btn sm outline" disabled={pending} onClick={() => run(() => adminResync(week))}>Refresh scores</button>
-      <button className="btn sm outline" disabled={pending} onClick={() => run(() => setLocked(week, !locked))}>{locked ? "Unlock slip" : "Lock slip"}</button>
       <Toast />
     </div>
   );

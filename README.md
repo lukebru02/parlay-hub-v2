@@ -10,9 +10,9 @@ The weekly league parlay for **Arch White**. Each week the top 8 scorers each fi
 - **No logins.** Every open spot on the slip has an **+ Add leg** button. Your phone remembers which team you are after your first leg.
 - **Guardrails:**
   - Only the top 8 can file.
-  - Each leg locks when its game kicks off.
-  - Two teams can't take the same line or opposite sides of one game.
-  - Only the current week is open.
+  - Two teams can't take the same preset line or opposite sides of one game.
+  - Only the current week is open (the commish can edit any week).
+  - No locking: legs can be added or changed any time during the week; placing the bet is handled by the league.
 - **One tap to place.** "Open slip in DraftKings" loads every board leg into the bet slip. The booker then logs the ticket odds and, if it hits, the payout.
 - **Auto-grading.** Preset lines (spreads, moneylines, totals) grade themselves from ESPN final scores. Typed-in legs are graded once a week (Tuesday morning) by a scheduled Claude session: it reads each leg ("ARSB TD", "Mason Rudolph 175+", "Pollard"), checks the real box score, and saves the result with how it read the leg and the deciding stat. Anything unclear stays with the commish. It uses `GET /api/grader/pending` and `POST /api/grader/grade` (commish PIN in `x-commish-pin`). Setting `ANTHROPIC_API_KEY` in Vercel would instead let the app do this itself.
 - **Live sweat.** During games each leg shows the score and whether it's covering. The page refreshes every minute.
@@ -59,7 +59,6 @@ When you're ready to move everyone over, open **Commish**, enter the PIN and hit
 | When | What happens |
 |---|---|
 | Tuesday, once Monday night is final | Standings lock and the slip opens. The top 8 tap **+ Add leg**. |
-| Before each kickoff | Legs on that game lock. |
 | Once everything's filed | Last place taps **Open slip in DraftKings**, places it, then **Mark placed**. |
 | During games | Live scores and covering / not covering on every leg. |
 | After games | Board legs grade themselves. The commish grades custom legs from **Commish → Needs grading**. |
